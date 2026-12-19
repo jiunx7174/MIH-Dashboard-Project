@@ -8,7 +8,9 @@
 *.parquet
 *.log
 *.pptx
-*app_config*
+*.pptm
+*.tgz
+*.md
 Python-3.8.0*
 Miniconda3-latest-Linux-x86_64.sh
 WITSML_Development/dataset/*
@@ -18,7 +20,8 @@ Data/*
 *SSL*/
 Streamlit_App_v3/app_config.json
 Streamlit_App_v3/Config/machine_id_v4
-Streamlit_App_v3/app_config.json
-
 Streamlit_App_v3/Logs/
 Streamlit_App_v3/.streamlit/
+Streamlit_App_v3/.claude/
+Claude
+
