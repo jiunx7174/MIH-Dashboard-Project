@@ -8,10 +8,11 @@ import os
 
 from datetime import datetime,timedelta
 try:
-    from PDU_Func import MemLogger, AppLog
+    from PDU_Func import MemLogger, AppLog, Activity
 except Exception:  # PDU_Func not importable as a package
     import MemLogger
     import AppLog
+    import Activity
 # from stqdm import stqdm
 
 # Detailed per-request / per-chunk prints are off by default. Set the
@@ -474,7 +475,23 @@ def DomeGetRealtimeRange(WellInfoDict):
     return AllRealtime_DF
 
 
-def interpolateRealtimeData(realtimeraw):
+# The realtime columns the app uses. DOME returns 148 columns, all as text: a
+# month for one well took ~2.1 GB and got FastAPI killed at its 2 GB limit.
+# 'date' and 'time' are not needed here, interpolateRealtimeData makes them.
+REALTIME_NUMERIC_COLUMNS = ["bitdepth", "md", "blockpos", "rop", "hklda", "woba", "torqa", "rpm",
+                            "stppress", "mudflowin", "speedup", "speeddown"]
+REALTIME_COLUMNS = ["dt"] + REALTIME_NUMERIC_COLUMNS
+
+
+def slimRealtime(df):
+    """Keep only REALTIME_COLUMNS, with the text values as float64 (float32 saves
+    nothing overall and changes results slightly)."""
+    df = df[REALTIME_COLUMNS].astype({col: 'float64' for col in REALTIME_NUMERIC_COLUMNS})
+    df['dt'] = df['dt'].astype('datetime64[ns]')
+    return df
+
+
+def interpolateRealtimeData(realtimeraw, grid_end=None):
     # realtimeraw['dt'] = pd.to_datetime(realtimeraw['dt'], format='%Y-%m-%d %H:%M:%S')
     realtimeraw.loc[:, 'dt'] = pd.to_datetime(realtimeraw['dt'], format='%Y-%m-%d %H:%M:%S')
 
@@ -483,6 +500,8 @@ def interpolateRealtimeData(realtimeraw):
     # Assuming `realtimeraw['dt']` is a Series of datetime objects
     start_time = realtimeraw['dt'].min()
     end_time = realtimeraw['dt'].max()
+    if grid_end is not None:
+        end_time = min(end_time, pd.Timestamp(grid_end))
 
     # Round the start time to the nearest 5 seconds
     rounded_start_time = start_time - timedelta(seconds=start_time.second % 5,
@@ -642,7 +661,8 @@ def DomeGetRealtimeSensorDataChunk_ParquetCache(Data_params):
     if os.path.isfile(ParquetCacheFilepath):
         # print(f"Read from Parquet Cache: {ParquetCacheFilepath}")
         try:
-            OutputRealtime =  pd.read_parquet(ParquetCacheFilepath)
+            # The file keeps every column; only the ones in use are loaded.
+            OutputRealtime =  pd.read_parquet(ParquetCacheFilepath, columns=REALTIME_COLUMNS)
             return OutputRealtime
         except:
             validate_and_cleanup_parquet(ParquetCacheFilepath)
@@ -738,7 +758,6 @@ def DomeGetRealtimeSensorData(WellInfoDict, UserDateRange, hours=0.5, show_progr
     # }
     StartDateTimeList,EndDateTimeList = splitDateTime(UserDateRange, hours=hours)
 
-    column_list = ["dt", "date", "time", "bitdepth", "md", "blockpos", "rop", "hklda", "woba", "torqa", "rpm", "stppress", "mudflowin","speedup", "speeddown"]
     Realtime_List = []
     time_elapsed = []
     i = 0
@@ -802,8 +821,10 @@ def DomeGetRealtimeSensorData(WellInfoDict, UserDateRange, hours=0.5, show_progr
         if not Realtime_DF_temp.empty:
             # st.warning(f"No data found for {StartDateTime} - {EndDateTime}")
             # st.stop()
-            Realtime_DF_temp['dt'] = Realtime_DF_temp['dt'].astype('datetime64[ns]')
-            Realtime_List.append(Realtime_DF_temp)
+            # Only drops the unused columns and turns text into numbers. The download
+            # was always in 30-min files; they are joined below and the prediction
+            # runs once on the whole range, never per file.
+            Realtime_List.append(slimRealtime(Realtime_DF_temp))
 
         # loopEndTime = time.time()
         i=i+1
@@ -817,14 +838,25 @@ def DomeGetRealtimeSensorData(WellInfoDict, UserDateRange, hours=0.5, show_progr
         st.stop()
         # return pd.DataFrame(columns=column_list)
     Realtime_DF = pd.concat(Realtime_List, axis=0, ignore_index=True)
-    MemLogger.checkpoint("realtime_concat", wid=WellInfoDict["wid"], chunks=len(Realtime_List),
+    n_chunks_with_data = len(Realtime_List)
+    del Realtime_List, Realtime_DF_temp     # free the chunks before the next steps
+    MemLogger.checkpoint("realtime_concat", wid=WellInfoDict["wid"], chunks=n_chunks_with_data,
                          range=f"{UserDateRange['StartDate']} {UserDateRange['StartTime']} - {UserDateRange['EndDate']} {UserDateRange['EndTime']}",
                          df=Realtime_DF)
 
     start = str(UserDateRange['StartDate']) + " " + str(UserDateRange['StartTime'])
     end = str(UserDateRange['EndDate']) + " " + str(UserDateRange['EndTime'])
-    mask = (Realtime_DF['dt'] > start) & (Realtime_DF['dt'] <= end)
+    # >= : the range starts at a stored row's first sample. With > every 15-min sync
+    # of a long activity dropped one more sample from its start (WK-05, 30 Nov 2026:
+    # RIG REPAIR of 30 h lost its first 6 minutes).
+    mask = (Realtime_DF['dt'] >= start) & (Realtime_DF['dt'] <= end)
+    # The sensor time rarely falls exactly on the 5-second grid, so the grid stopped
+    # one step before `end` and every Recalculate lost the last 5 seconds. Keep the
+    # sensor rows just after `end` for the interpolation; the result still stops at `end`.
+    if mask.any():
+        mask = (Realtime_DF['dt'] >= start) & (Realtime_DF['dt'] <= str(pd.Timestamp(end) + pd.Timedelta(seconds=10)))
     filtered_DF = Realtime_DF[mask]
+    del Realtime_DF
     # print( np.mean(time_elapsed))
     # my_bar.progress(1.0)
     # ProgressContainer.empty()
@@ -833,9 +865,9 @@ def DomeGetRealtimeSensorData(WellInfoDict, UserDateRange, hours=0.5, show_progr
         ProgressStatus.empty()
     # return filtered_DF
     MemLogger.checkpoint("realtime_filtered", wid=WellInfoDict["wid"], df=filtered_DF)
-    Result_DF = interpolateRealtimeData(filtered_DF[column_list])
+    Result_DF = interpolateRealtimeData(filtered_DF, grid_end=end)
     print(f"[realtime] wid={WellInfoDict['wid']} {start} -> {end} chunks={len(StartEndList)} "
-          f"with_data={len(Realtime_List)} rows={len(Result_DF)} in {time.time() - _t0:.1f}s")
+          f"with_data={n_chunks_with_data} rows={len(Result_DF)} in {time.time() - _t0:.1f}s")
     return Result_DF
 
 
@@ -1040,6 +1072,35 @@ def DomeGetActivitySummaryData(WellInfoDict, UserDateRange, retries=3, raise_on_
         return pd.DataFrame(columns=empty_cols)
     else:
         return ActivitySummary_DF
+def DomeGetActivitySummaryByStart(WellInfoDict, UserDateRange, **kwargs):
+    """Activity Summary rows that START inside the range, for display.
+
+    DOME get_data returns only rows that also END inside it: with the range ending
+    at 04:55, a Connection of 04:51 - 05:04 was missing and its stand was shown
+    without connection time. That last row is now included completely. Do not use
+    it for a sync or recalculation: those delete and rebuild whole rows and use
+    expandRangeToStoredRows. A last row ending more than 3 days later is not found."""
+    ActSum_df = DomeGetActivitySummaryData(WellInfoDict, UserDateRange, **kwargs)
+    end = datetime.combine(UserDateRange['EndDate'], UserDateRange['EndTime'])
+    after = datetime.combine(UserDateRange['StartDate'], UserDateRange['StartTime'])
+    if not ActSum_df.empty:
+        after = pd.to_datetime(ActSum_df['StartDateTime']).max().to_pydatetime() + timedelta(seconds=1)
+    # Fetch only what follows the last row. Most rows are short, so start small:
+    # asking for 3 days at once made the page about 8 s slower.
+    for hours in (2, 12, 72):
+        q_end = end + timedelta(hours=hours)
+        Next_df = DomeGetActivitySummaryData(WellInfoDict, {
+            "StartDate": after.date(), "StartTime": after.time(),
+            "EndDate": q_end.date(), "EndTime": q_end.time(),
+        }, **kwargs)
+        if not Next_df.empty:
+            Next_df = Next_df[pd.to_datetime(Next_df['StartDateTime']) < end]
+            break
+    if Next_df.empty:
+        return ActSum_df
+    if ActSum_df.empty:
+        return Next_df.reset_index(drop=True)
+    return pd.concat([ActSum_df, Next_df], ignore_index=True)
 # def DomeInsertActivitySummaryData():
 #     # TODO create API for Activity Summary upload
 #     pass
@@ -1087,8 +1148,8 @@ def expandRangeToStoredRows(WellInfoDict, UserDateRange, lookback_days=3, max_it
     }
 
 def getStandContext(WellInfoDict, UserDateRange, lookback_hours=48):
-    """Stored Activity Summary rows from the last Connection before the window
-    start up to the window start, for Activity.getStandLabel(context_df=...).
+    """Stored Activity Summary rows from the last Connection (or DRILL OUT CEMENT)
+    before the window start up to the window start, for Activity.getStandLabel(context_df=...).
 
     getStandLabel groups a stand between two Connection rows. A sync or
     recalculation window starts right after a Connection (or inside a stand), so
@@ -1115,7 +1176,9 @@ def getStandContext(WellInfoDict, UserDateRange, lookback_hours=48):
     ActSum_df['StartDateTime'] = pd.to_datetime(ActSum_df['StartDateTime'])
     ActSum_df['EndDateTime'] = pd.to_datetime(ActSum_df['EndDateTime'])
     ActSum_df = ActSum_df[ActSum_df['StartDateTime'] < start].sort_values('StartDateTime').reset_index(drop=True)
-    conn = ActSum_df.index[ActSum_df['LABEL_SubActivity'] == 'Connection']
+    # DRILL OUT CEMENT is a left boundary too: the first stand after it starts there.
+    conn = ActSum_df.index[(ActSum_df['LABEL_SubActivity'] == 'Connection')
+                           | ActSum_df['LABEL_Activity'].isin(Activity.getNoStandActivityList())]
     if len(conn) == 0:
         return pd.DataFrame()
     return ActSum_df.loc[conn[-1]:].reset_index(drop=True)
@@ -1310,6 +1373,67 @@ def DomeInsertActivitySummaryData(WellInfoDict, ActSumdf, insert_remark=False, i
     #     time.sleep(3)
     #     ProgressBarContainer.empty()
 
+def carryOverRemarkPIC(Stored_df, New_df, PIC=None, PIC_range=None):
+    """Remarks and PIC for recalculated Activity Summary rows. The recalculation
+    rebuilds rows from sensor data only, so both would be lost otherwise.
+
+    - Remarks: each stored remark goes to the new row it overlaps most (the nearest
+      row if none overlaps). Several on one row are joined with " | ".
+    - PIC: rows touching PIC_range (start, end) get PIC, the user who recalculated.
+      The other rows (window widened to whole rows/stands, or an automatic sync with
+      PIC=None) keep the PIC of the stored row they overlap most."""
+    New_df = New_df.copy()
+    remarks = [[] for _ in range(len(New_df))]
+    pics = [""] * len(New_df)
+    if New_df.empty:
+        New_df['Remarks'], New_df['PIC'] = "", ""
+        return New_df
+
+    n_start = pd.to_datetime(New_df['StartDateTime']).to_numpy('datetime64[ns]').astype('int64')
+    n_end = pd.to_datetime(New_df['EndDateTime']).to_numpy('datetime64[ns]').astype('int64')
+
+    if not Stored_df.empty:
+        def _text(col):
+            if col not in Stored_df.columns:
+                return [""] * len(Stored_df)
+            txt = Stored_df[col].astype('string').fillna("").str.strip()
+            return txt.where(~txt.isin(['nan', 'None', '<NA>']), "").tolist()
+        s_start = pd.to_datetime(Stored_df['StartDateTime']).to_numpy('datetime64[ns]').astype('int64')
+        s_end = pd.to_datetime(Stored_df['EndDateTime']).to_numpy('datetime64[ns]').astype('int64')
+        # overlap[new, stored]; negative = gap between the two rows
+        overlap = np.minimum.outer(n_end, s_end) - np.maximum.outer(n_start, s_start)
+
+        for j, remark in enumerate(_text('Remarks')):
+            target = remarks[int(overlap[:, j].argmax())]
+            if remark and remark not in target:
+                target.append(remark)
+        stored_pic = _text('PIC')
+        for i, j in enumerate(overlap.argmax(axis=1)):
+            if overlap[i, j] >= 0:
+                pics[i] = stored_pic[j]
+
+    if PIC is not None and PIC_range is not None:
+        r_start, r_end = (pd.Timestamp(t).value for t in PIC_range)
+        pics = [str(PIC) if (s < r_end and e >= r_start) else p
+                for s, e, p in zip(n_start, n_end, pics)]
+
+    New_df['Remarks'] = [" | ".join(r) for r in remarks]
+    New_df['PIC'] = pics
+    return New_df
+
+def replaceActivitySummaryData(WellInfoDict, UserDateRange, New_df, PIC=None, PIC_range=None, runOnStreamlit=False):
+    """Replace the stored Activity Summary rows of UserDateRange with New_df, keeping
+    Remarks and PIC (see carryOverRemarkPIC). Everything that can fail on bad data
+    runs before the delete. raise_on_error: if DOME fails to answer, stop here
+    instead of inserting on top of the old rows."""
+    Stored_df = DomeGetActivitySummaryData(WellInfoDict, UserDateRange, raise_on_error=True)
+    New_df = carryOverRemarkPIC(Stored_df, New_df, PIC=PIC, PIC_range=PIC_range)
+    DeleteList = Stored_df['StartDateTime'].astype('str').tolist() if not Stored_df.empty else []
+    DomeDeleteActivitySummaryData(DeleteList, WellInfoDict, runOnStreamlit=runOnStreamlit)
+    MemLogger.checkpoint("actsum_deleted", wid=WellInfoDict["wid"])
+    DomeInsertActivitySummaryData(WellInfoDict, New_df, insert_remark=True, insert_pic=True, runOnStreamlit=runOnStreamlit)
+    MemLogger.checkpoint("actsum_inserted", wid=WellInfoDict["wid"], df=New_df)
+
 def DomeUpdateActivitySummaryData(WellInfoDict, ActSumdf, insert_remark=False, insert_pic=False, runOnStreamlit=False):
     """Update existing Activity Summary rows. The input DataFrame must carry
     the same columns used at insert time; the server identifies rows by
@@ -1369,6 +1493,20 @@ def DomeUpdateActivitySummaryData(WellInfoDict, ActSumdf, insert_remark=False, i
         ProgressStatusUpdate.empty()
 
 
+def getNoStandRowAfterLastConnection(ActSum_df):
+    """The last DRILL OUT CEMENT row, if it comes after the last Connection; else None.
+
+    No stand spans DRILL OUT CEMENT, so a backward search for a Connection stops
+    there and the calculation restarts from that row. WK-05 (Dec 2026) went back
+    5 weeks to the Connection before it, reloaded all realtime data on every sync
+    and ran FastAPI out of memory. ActSum_df needs the LABEL_Connection column."""
+    is_nostand = ActSum_df['LABEL_Activity'].isin(Activity.getNoStandActivityList()).to_numpy().nonzero()[0]
+    is_conn = (ActSum_df['LABEL_Connection'] == 'Connection').to_numpy().nonzero()[0]
+    if len(is_nostand) and (len(is_conn) == 0 or is_nostand[-1] > is_conn[-1]):
+        return ActSum_df.iloc[[is_nostand[-1]]]
+    return None
+
+
 def getLastConnectionDateTime(WellInfoDict, UserDateRange):
     # Initialize variables
     ActSum_df = None
@@ -1386,6 +1524,10 @@ def getLastConnectionDateTime(WellInfoDict, UserDateRange):
             ActSum_df[['LABEL_Connection', 'LABEL_ConnectionID']] = ActSum_df['LABEL_ConnectionActivity'].str.split('-',n=1, expand=True)
         except:
             ActSum_df[['LABEL_Connection', 'LABEL_ConnectionID']] = None
+
+        NoStandRow = getNoStandRowAfterLastConnection(ActSum_df)
+        if NoStandRow is not None:
+            return NoStandRow
 
         # If ActSum_df is not empty, break the loop
         if ("Connection" in ActSum_df['LABEL_Connection'].values) or (len(ActSum_df['LABEL_Activity'].unique())> 1):
@@ -1453,18 +1595,20 @@ def getLastActSum(WellInfoDict, UserDateRange, DrillActivityList='default'):
     
     # Set default DrillActivityList if not provided
     if DrillActivityList =='default':
-        DrillActivityList = ["DRILLING FORMATION", 'CIRCULATE HOLE CLEANING','CONNECTION','DRILL OUT CEMENT']
+        DrillActivityList = ["DRILLING FORMATION", 'CIRCULATE HOLE CLEANING','CONNECTION']
     
     # Initialize variables
     ActSum_df = None
     total_hours_adjusted = 1
     max_hours_to_adjust = 24
 
-    # If the stored summary is empty, or starts well after the realtime data does
-    # (e.g. Rayeu D-1: realtime from 2026-10-30, but the only stored rows are 3
-    # override rows on 2026-11-06), sync from the start of the realtime data.
-    # Without this the sync restarts at the first stored row and the days
-    # before it never reach the Dashboard.
+    # The sync always continues from the end of the stored summary, so each
+    # 15-min run only recalculates the newest data. Only a well with no stored
+    # summary at all starts from the beginning of its realtime data (first sync).
+    # If stored rows exist but start well after the realtime data (e.g. Rayeu D-1:
+    # realtime from 2026-10-30, stored rows only from 2026-11-06), the gap at the
+    # start is NOT filled here: it is logged as `actsum_gap_at_start`, and is
+    # filled once with Recalculate (Override page) for that date range.
     ActSum_df = DomeGetActivitySummaryData(WellInfoDict, UserDateRange)
     try:
         realtime_start = DomeGetRealtimeRange(WellInfoDict)['StartDateTime'].iloc[0].to_pydatetime()
@@ -1472,14 +1616,19 @@ def getLastActSum(WellInfoDict, UserDateRange, DrillActivityList='default'):
         print(f"[getLastActSum] realtime range unavailable for wid={WellInfoDict['wid']}: {e}")
         realtime_start = None
     if realtime_start is not None:
-        first_stored = None if ActSum_df.empty else pd.to_datetime(ActSum_df['StartDateTime']).min()
-        if first_stored is None or first_stored > realtime_start + timedelta(hours=1):
-            print(f"[getLastActSum] wid={WellInfoDict['wid']} stored summary starts at {first_stored}, "
-                  f"realtime at {realtime_start}: syncing from the realtime start")
+        if ActSum_df.empty:
+            print(f"[getLastActSum] wid={WellInfoDict['wid']} no stored summary: "
+                  f"first sync from the realtime start {realtime_start}")
             return pd.DataFrame({
                 "StartDateTime": [realtime_start.strftime('%Y-%m-%d %H:%M:%S')],
                 "LABEL_Activity": ['N/A'],
             })
+        first_stored = pd.to_datetime(ActSum_df['StartDateTime']).min()
+        if first_stored > realtime_start + timedelta(hours=1):
+            AppLog.event("actsum_gap_at_start", level="warning",
+                         dedupe_key=("actsum_gap_at_start", WellInfoDict['wid']),
+                         realtime_start=str(realtime_start), first_stored=str(first_stored),
+                         hint="run Recalculate for this range to fill it")
 
     # Loop until we get a non-empty activity summary or have adjusted the start time by 24 hours
     while ActSum_df is None or ActSum_df.empty:
@@ -1547,6 +1696,10 @@ def getBeforeConnectionDateTime(WellInfoDict, UserDateRange):
             ActSum_df[['LABEL_Connection', 'LABEL_ConnectionID']] = ActSum_df['LABEL_ConnectionActivity'].str.split('-',n=1, expand=True)
         except:
             ActSum_df[['LABEL_Connection', 'LABEL_ConnectionID']] = None
+
+        NoStandRow = getNoStandRowAfterLastConnection(ActSum_df)
+        if NoStandRow is not None:
+            return NoStandRow
 
         # If ActSum_df is not empty, break the loop
         if ("Connection" in ActSum_df['LABEL_Connection'].values) or (len(ActSum_df['LABEL_Activity'].unique())> 1):
@@ -1668,7 +1821,7 @@ def getBeforeActSum(WellInfoDict, UserDateRange, DrillActivityList='default'):
     
     # Set default DrillActivityList if not provided
     if DrillActivityList =='default':
-        DrillActivityList = ["DRILLING FORMATION", 'CIRCULATE HOLE CLEANING','CONNECTION','DRILL OUT CEMENT']
+        DrillActivityList = ["DRILLING FORMATION", 'CIRCULATE HOLE CLEANING','CONNECTION']
     
     # Initialize variables
     ActSum_df = None
@@ -1728,7 +1881,7 @@ def getNextActSum(WellInfoDict, UserDateRange, DrillActivityList='default'):
     
     # Set default DrillActivityList if not provided
     if DrillActivityList =='default':
-        DrillActivityList = ["DRILLING FORMATION", 'CIRCULATE HOLE CLEANING','CONNECTION','DRILL OUT CEMENT']
+        DrillActivityList = ["DRILLING FORMATION", 'CIRCULATE HOLE CLEANING','CONNECTION']
     
     # Initialize variables
     ActSum_df = None

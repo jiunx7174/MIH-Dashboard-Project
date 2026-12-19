@@ -398,9 +398,7 @@ def App():
         # st.write(OverridedActivity_df)
         # st.write(st.session_state['OverridedActivity_df'])
         # st.stop()
-        if 'OverrideActivityTable_df' not in st.session_state:
-            st.session_state['OverrideActivityTable_df'] = IO_Data.call_or_stop("Memuat Override Activity Table", IO_Data.DomeOverrideActivity_Get, WellInfoDict)
-        Override_df = st.session_state['OverrideActivityTable_df']
+        Override_df = Override.getOverrideActivityTable(WellInfoDict)
         RTSensor_DF = Activity.Override(RTSensor_DF, Override_df)
         ActivitySummary_DF= Activity.groupActivity(RTSensor_DF , DrillActivityList='default')
         ActivitySummary_DF = Activity.cleanFalseSensor(ActivitySummary_DF)

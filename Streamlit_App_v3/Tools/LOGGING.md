@@ -54,6 +54,7 @@ One JSON object per line.
 | `request` | fastapi | One HTTP request. 5xx is ERROR and ≥ 30 s is WARNING. Scanner 404s are not logged. |
 | `request_error` | fastapi | Unhandled exception in a request, with the traceback. |
 | `sync_start` / `sync_done` / `sync_failed` / `sync_rejected` | fastapi | Per-well sync lifecycle. `rejected` is a 409 because a sync for that well was already running. |
+| `actsum_gap_at_start` | fastapi | The stored Activity Summary starts more than 1 h after the realtime data (`first_stored` vs `realtime_start`). The sync does not fill this gap; run Recalculate for that range. |
 | `stage` | both | A step inside a sync or Recalculate (`section_params`, `sync_range`, `realtime_downloaded`, `grouped`, `stand_labelled`, `actsum_deleted`, `actsum_inserted`, …). DataFrames are logged as `{rows, cols}`. |
 | `page_run` | streamlit | One script run of a page. `outcome` is `ok`, `stopped` (st.stop/st.rerun) or `error`. Over 120 s is WARNING. |
 | `page_error` | streamlit | Exception in a page. The user saw the error code. |

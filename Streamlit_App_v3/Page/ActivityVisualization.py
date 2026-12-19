@@ -43,7 +43,8 @@ def RecalculateActivitySummary():
         # st.write(st.session_state['RecalculateStrtDateRT'], st.session_state['RecalculateStrtTimeRT'], st.session_state['RecalculateEndDateRT'], st.session_state['RecalculateEndTimeRT'])
         Override.DomeUpdateRealtimeData(WellInfoDict, 
                 Final_startdatetime.strftime('%Y-%m-%d %H:%M:%S') ,
-                Final_enddatetime.strftime('%Y-%m-%d %H:%M:%S'), runOnStreamlit=True)
+                Final_enddatetime.strftime('%Y-%m-%d %H:%M:%S'), runOnStreamlit=True,
+                PIC=UserAuthDict['data']['user_id'])
         st.toast(f"{Final_startdatetime.strftime('%Y-%m-%d %H:%M:%S')} - {Final_enddatetime.strftime('%Y-%m-%d %H:%M:%S')} Complete!")
 
 #     RecalculateStrtDateRT
@@ -59,7 +60,7 @@ def cacheGetActivitySummaryData(*args, **kwargs):
     # 600 s read timeout in IO_Data bounds it; the error is shown by call_or_stop.
     kwargs.setdefault("retries", 1)
     kwargs.setdefault("raise_on_error", True)
-    return Activity.GroupCasingJoint(IO_Data.DomeGetActivitySummaryData(*args, **kwargs))
+    return Activity.GroupCasingJoint(IO_Data.DomeGetActivitySummaryByStart(*args, **kwargs))
     # return 
 def validate_start_end_dates(UserDateRange):
     """

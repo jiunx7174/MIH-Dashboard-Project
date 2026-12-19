@@ -239,7 +239,7 @@ def App(ActivitySummary_DF, WellInfoDict, UserAuthDict, RemarksEdit=True):
     #     TableContainer.dataframe(ActivitySummary_DF[ColumnDisplaySelection_list], use_container_width=True)
     
     if RemarksEdit :
-        OverrideRemark_df = TableContainer.data_editor(ActivitySummary_DF[ColumnDisplaySelection_list], key='RemarksActSumTable_DataEditor', hide_index=True,  use_container_width=True, column_config=FinalActSumColumnConfig)
+        TableContainer.data_editor(ActivitySummary_DF[ColumnDisplaySelection_list], key='RemarksActSumTable_DataEditor', hide_index=True,  use_container_width=True, column_config=FinalActSumColumnConfig)
         isRemarksActSumUpdateEmpty = True
         for RemarksActSumKey in ['edited_rows', 'added_rows', 'deleted_rows']:
             if is_empty_dict(st.session_state['RemarksActSumTable_DataEditor']):
@@ -251,8 +251,11 @@ def App(ActivitySummary_DF, WellInfoDict, UserAuthDict, RemarksEdit=True):
 
             FinalOverrideRemark_df = pd.DataFrame(st.session_state['RemarksActSumTable_DataEditor']['edited_rows']).T.reset_index(names="Idx")
 
-            FinalOverrideRemark_df['StartDateTime'] = OverrideRemark_df.loc[FinalOverrideRemark_df['Idx'].tolist(), 'StartDateTime'].tolist()
-            FinalOverrideRemark_df['EndDateTime'] = OverrideRemark_df.loc[FinalOverrideRemark_df['Idx'].tolist(), 'EndDateTime'].tolist()
+            # edited_rows holds row positions, not index labels: with the Section Filter on
+            # they differ. Times come from the full table, as their columns can be hidden.
+            EditedRows_df = ActivitySummary_DF.iloc[FinalOverrideRemark_df['Idx'].astype(int).tolist()]
+            FinalOverrideRemark_df['StartDateTime'] = EditedRows_df['StartDateTime'].tolist()
+            FinalOverrideRemark_df['EndDateTime'] = EditedRows_df['EndDateTime'].tolist()
 
             # Split the 'datetime' column into 'Date' and 'Time'
 

@@ -316,10 +316,8 @@ def update_realtime_data(data: UpdateDataRequest):
     MemLogger.checkpoint("stand_labelled", df=ActivitySummary_DF)
     df_list.append(ActivitySummary_DF)
 
-    IO_Data.DomeDeleteActivitySummaryData(UserDateRange_Sync, WellInfoDict)
-    MemLogger.checkpoint("actsum_deleted", wid=wid)
-    IO_Data.DomeInsertActivitySummaryData(WellInfoDict, ActivitySummary_DF )
-    MemLogger.checkpoint("actsum_inserted", wid=wid, df=ActivitySummary_DF)
+    # Keeps the Remarks and PIC already stored for these rows
+    IO_Data.replaceActivitySummaryData(WellInfoDict, UserDateRange_Sync, ActivitySummary_DF)
     output_dict = {"Last Data":ActivitySummary_DF.tail(1).astype(str).to_dict()}
     
 
@@ -460,7 +458,7 @@ def get_activity_rop_per_stand(wid: int = Query(None, title="wid"),
     # Calculate MidDateTime as the average of StartDateTime and EndDateTime
     ROP_df['MidDateTime'] = ROP_df['StartDateTime'] + (ROP_df['EndDateTime'] - ROP_df['StartDateTime']) / 2
 
-    idx_logic = (ROP_df['LABEL_Activity'].isin(["DRILLING FORMATION", 'CIRCULATE HOLE CLEANING','DRILL OUT CEMENT',])) & (ROP_df['LABEL_SubActivity'] == 'Connection')
+    idx_logic = (ROP_df['LABEL_Activity'].isin(["DRILLING FORMATION", 'CIRCULATE HOLE CLEANING',])) & (ROP_df['LABEL_SubActivity'] == 'Connection')
 
 
     ROP_df = ROP_df[idx_logic]
@@ -838,10 +836,8 @@ def UpdateRealtimeData(wid: int = Query(None, title="wid"),
     MemLogger.checkpoint("stand_labelled", df=ActivitySummary_DF)
     df_list.append(ActivitySummary_DF)
 
-    IO_Data.DomeDeleteActivitySummaryData(UserDateRange_Sync, WellInfoDict)
-    MemLogger.checkpoint("actsum_deleted", wid=wid)
-    IO_Data.DomeInsertActivitySummaryData(WellInfoDict, ActivitySummary_DF )
-    MemLogger.checkpoint("actsum_inserted", wid=wid, df=ActivitySummary_DF)
+    # Keeps the Remarks and PIC already stored for these rows
+    IO_Data.replaceActivitySummaryData(WellInfoDict, UserDateRange_Sync, ActivitySummary_DF)
     
 
     # Convert the DataFrame to HTML

@@ -39,6 +39,10 @@ def UpdateOverrideTable(OverideActivity_df, WellInfoDict, PrefixKey):
             IO_Data.DomeOverrideActivity_Delete(
                     OverideActivity_df.loc[int(key), ['wid','StartDateTime','EndDateTime']].to_json()
                 )
+            # The old range is recalculated too: hours the edited override no longer
+            # covers must go back to their automatic label.
+            list_startdatetime.append(OverideActivity_df.loc[int(key), 'StartDateTime'])
+            list_enddatetime.append(OverideActivity_df.loc[int(key), 'EndDateTime'])
 
             for colname,colval in val.items():
                 OverideActivity_df.loc[key, colname] = colval
@@ -81,7 +85,8 @@ def UpdateOverrideTable(OverideActivity_df, WellInfoDict, PrefixKey):
         st.toast(f"Override Activity Summary StartDateTime: {startdatetime} - EndDateTime: {enddatetime}")
     # st.toast(list_startdatetime)
     # st.toast(list_enddatetime)
-    SyncUpdateRealtimeData(WellInfoDict, list_startdatetime, list_enddatetime, runOnStreamlit=True)
+    SyncUpdateRealtimeData(WellInfoDict, list_startdatetime, list_enddatetime, runOnStreamlit=True,
+                           PIC=st.session_state['UserAuthDict']['data']['user_id'])
     del st.session_state[f"{PrefixKey}_DataEditor"]
     del st.session_state[f"{PrefixKey}_df"]
     if 'OverrideActivityTable_df' in st.session_state:
@@ -131,6 +136,19 @@ def UpdateRemarksActSumTable(OverrideRemark_df, WellInfoDict,UserAuthDict, Prefi
     # pass
 
 
+def getOverrideActivityTable(WellInfoDict, PrefixKey='OverrideActivityTable'):
+    """Override table of the selected well, kept in the session. Another well than the
+    one it was loaded for: drop it with its unsaved edits and read it from FastAPI."""
+    wid = int(WellInfoDict['wid'])
+    if st.session_state.get(f"{PrefixKey}_wid") != wid:
+        for key in (f"{PrefixKey}_df", f"{PrefixKey}_DataEditor"):
+            if key in st.session_state:
+                del st.session_state[key]
+    if f"{PrefixKey}_df" not in st.session_state:
+        st.session_state[f"{PrefixKey}_df"] = IO_Data.call_or_stop("Memuat Override Activity Table", IO_Data.DomeOverrideActivity_Get, WellInfoDict)
+        st.session_state[f"{PrefixKey}_wid"] = wid
+    return st.session_state[f"{PrefixKey}_df"]
+
 def OverrideActivityTableWidget(WellInfoDict, container, 
                           PrefixKey = 'OverrideActivityTable' , 
                           TripActivityList='default', DrillActivityList='default', 
@@ -155,9 +173,7 @@ def OverrideActivityTableWidget(WellInfoDict, container,
     LABEL_Activity_list.sort()
     LABEL_SubActivity_list.sort()
 
-    if f"{PrefixKey}_df" not in st.session_state:
-        st.session_state[f"{PrefixKey}_df"] = IO_Data.call_or_stop("Memuat Override Activity Table", IO_Data.DomeOverrideActivity_Get, WellInfoDict)
-    OverideActivity_df = st.session_state[f"{PrefixKey}_df"]
+    OverideActivity_df = getOverrideActivityTable(WellInfoDict, PrefixKey)
     OverrideActivity_ColConfig = {
             "StartDateTime": st.column_config.DatetimeColumn(
                 "Start Date Time",
@@ -239,18 +255,9 @@ def UpdateSectionParamsTable(SectionParamsTable_df, wid, PrefixKey):
         for InsertDict in st.session_state[f"{PrefixKey}_DataEditor"]['added_rows']:
             InsertDict['wid'] = int(wid)
             InsertDict['In-Slip Threshold'] = float(InsertDict['In-Slip Threshold'])
-            if "in-slip run casing threshold" not in InsertDict:
-                InsertDict['In-Slip Run Casing Threshold'] = -999999  # if the value is NaN, set it to -999999 
-            else:
-                if InsertDict['In-Slip Run Casing Threshold'] == '' or InsertDict['In-Slip Run Casing Threshold'] is None:
-                    InsertDict['In-Slip Run Casing Threshold'] = -999999
-                else:
-
-                    InsertDict['In-Slip Run Casing Threshold'] = float(InsertDict['In-Slip Run Casing Threshold'])
-
-
-
-                    
+            # Optional column: -999999 means "not filled"
+            CasingThreshold = InsertDict.get('In-Slip Run Casing Threshold')
+            InsertDict['In-Slip Run Casing Threshold'] = -999999 if CasingThreshold in (None, '') else float(CasingThreshold)
             # InsertDict['SectionSize'] = str(InsertDict['SectionSize']).replace('"', '')
             IO_Data.DomeSectionParamsTable_Insert(InsertDict)
 
@@ -375,7 +382,7 @@ def SimplifyTimeRange(list_startdatetime, list_enddatetime):
     return reduced_start_list, reduced_end_list
 
 # =================================================================================================
-def SyncUpdateRealtimeData(WellInfoDict, list_startdatetime, list_enddatetime, runOnStreamlit=False):
+def SyncUpdateRealtimeData(WellInfoDict, list_startdatetime, list_enddatetime, runOnStreamlit=False, PIC=None):
     # print(list_startdatetime)
     # print(list_enddatetime)
     print(f"[override] sync ranges wid={WellInfoDict['wid']} start={list_startdatetime} end={list_enddatetime}")
@@ -383,11 +390,12 @@ def SyncUpdateRealtimeData(WellInfoDict, list_startdatetime, list_enddatetime, r
         list_startdatetime, list_enddatetime = SimplifyTimeRange(list_startdatetime, list_enddatetime)
     # TODO uncomment the code below
     for startdatetime, enddatetime in zip(list_startdatetime, list_enddatetime):
-        DomeUpdateRealtimeData(WellInfoDict, startdatetime, enddatetime, runOnStreamlit=runOnStreamlit)
+        DomeUpdateRealtimeData(WellInfoDict, startdatetime, enddatetime, runOnStreamlit=runOnStreamlit, PIC=PIC)
 
 def DomeUpdateRealtimeData(WellInfoDict:dict, 
                startdatetime: str ,
-               enddatetime: str , runOnStreamlit=False):
+               enddatetime: str , runOnStreamlit=False, PIC=None):
+    """PIC: user who started the recalculation. None (API call) keeps the stored PIC."""
 
     # WellInfoDict = {
     # "cid": cid,
@@ -537,13 +545,11 @@ def DomeUpdateRealtimeData(WellInfoDict:dict,
     StandContext_DF = IO_Data.getStandContext(WellInfoDict, UserDateRange_Sync)
     ActivitySummary_DF = Activity.getStandLabel(ActivitySummary_DF, context_df=StandContext_DF)
     MemLogger.checkpoint("stand_labelled", df=ActivitySummary_DF)
-    # TODO delete the ActivitySummary in startdatetime enddatetime range
-    IO_Data.DomeDeleteActivitySummaryData(UserDateRange_Sync, WellInfoDict, runOnStreamlit=runOnStreamlit)
-    MemLogger.checkpoint("actsum_deleted", wid=WellInfoDict["wid"])
-    
-    # TODO insert the new ActivitySummary in startdatetime enddatetime range
-    IO_Data.DomeInsertActivitySummaryData(WellInfoDict, ActivitySummary_DF, runOnStreamlit=runOnStreamlit) 
-    MemLogger.checkpoint("actsum_inserted", wid=WellInfoDict["wid"], df=ActivitySummary_DF)
+    # Remarks are kept. PIC is only set on the range the user asked for, not on the
+    # extra rows of the widened window.
+    IO_Data.replaceActivitySummaryData(WellInfoDict, UserDateRange_Sync, ActivitySummary_DF,
+                                       PIC=PIC, PIC_range=(StartDateTime_obj, EndDateTime_obj),
+                                       runOnStreamlit=runOnStreamlit)
     print(f"[override] activity summary updated wid={WellInfoDict['wid']} rows={len(ActivitySummary_DF)}")
     IO_Data._vlog(ActivitySummary_DF)
 
@@ -641,7 +647,7 @@ def getBeforeActSum(WellInfoDict, UserDateRange, DrillActivityList='default'):
     print(UserDateRange)
     # Set default DrillActivityList if not provided
     if DrillActivityList =='default':
-        DrillActivityList = ["DRILLING FORMATION", 'CIRCULATE HOLE CLEANING','CONNECTION','DRILL OUT CEMENT']
+        DrillActivityList = ["DRILLING FORMATION", 'CIRCULATE HOLE CLEANING','CONNECTION']
     
     # Initialize variables
     ActSum_df = None
@@ -702,8 +708,8 @@ def getBeforeActSum(WellInfoDict, UserDateRange, DrillActivityList='default'):
 def getNextActSum(WellInfoDict, UserDateRange, DrillActivityList='default'):
     """
     This function retrieves the last activity summary for a given well within a specified date range.
-    If the activity summary is empty, it adjusts the start date and time by subtracting 3 hours until it finds data or has adjusted a total of 24 hours.
-    If the last activity is in the DrillActivityList, it retrieves the last connection date and time.
+    It looks for the first row in steps of 2 hours, up to the end of UserDateRange.
+    If that activity is in the DrillActivityList, it retrieves the next connection date and time.
     
     Parameters:
     WellInfoDict (dict): Dictionary containing well information.
@@ -716,36 +722,22 @@ def getNextActSum(WellInfoDict, UserDateRange, DrillActivityList='default'):
     UserDateRange= UserDateRange.copy()
     # Set default DrillActivityList if not provided
     if DrillActivityList =='default':
-        DrillActivityList = ["DRILLING FORMATION", 'CIRCULATE HOLE CLEANING','CONNECTION','DRILL OUT CEMENT']
+        DrillActivityList = ["DRILLING FORMATION", 'CIRCULATE HOLE CLEANING','CONNECTION']
     
-    # Initialize variables
-    ActSum_df = None
-    total_hours_adjusted = 1
-    max_hours_to_adjust = 336
-
-    # Loop until we get a non-empty activity summary or have adjusted the start time by 24 hours
-    while (ActSum_df is None or ActSum_df.empty) and total_hours_adjusted <= max_hours_to_adjust:
-        # Get Activity Summary Data
-        ActSum_df = IO_Data.DomeGetActivitySummaryData(WellInfoDict, UserDateRange)
-
-        # If ActSum_df is not empty, break the loop
-        if not ActSum_df.empty:
+    # Look for the first row after the window in steps of 2 hours, up to the end of
+    # the given range (12 hours). Nothing found = the window is already at the newest
+    # data, so continue with the calculation. Before, this sent 336 requests, the
+    # last one for data up to the year 2033.
+    start_datetime = datetime.combine(UserDateRange["StartDate"], UserDateRange["StartTime"])
+    limit_datetime = datetime.combine(UserDateRange["EndDate"], UserDateRange["EndTime"])
+    end_datetime = start_datetime
+    while True:
+        end_datetime = min(end_datetime + timedelta(hours=2), limit_datetime)
+        ActSum_df = IO_Data.DomeGetActivitySummaryData(WellInfoDict, {
+            **UserDateRange, "EndDate": end_datetime.date(), "EndTime": end_datetime.time(),
+        })
+        if not ActSum_df.empty or end_datetime >= limit_datetime:
             break
-        
-        # Calculate the new StartDate and StartTime by subtracting 3 hours
-        end_datetime =  datetime.combine(UserDateRange["EndDate"], UserDateRange["EndTime"])
-        new_end_datetime = end_datetime + timedelta(hours=total_hours_adjusted)
-        
-        # Update the UserDateRange
-        UserDateRange["EndDate"] = new_end_datetime.date()
-        UserDateRange["EndTime"] = new_end_datetime.time()
-        
-        # Update the total hours adjusted
-        total_hours_adjusted =total_hours_adjusted+ 1
-        # If we've adjusted more than 24 hours, stop adjusting
-        # if total_hours_adjusted >= max_hours_to_adjust:
-        #     break
-    
 
     # Get the last row of the activity summary
     NextActSum_df = ActSum_df.head(1)
@@ -783,6 +775,10 @@ def getBeforeConnectionDateTime(WellInfoDict, UserDateRange):
             ActSum_df[['LABEL_Connection', 'LABEL_ConnectionID']] = ActSum_df['LABEL_ConnectionActivity'].str.split('-',n=1, expand=True)
         except:
             ActSum_df[['LABEL_Connection', 'LABEL_ConnectionID']] = None
+
+        NoStandRow = IO_Data.getNoStandRowAfterLastConnection(ActSum_df)
+        if NoStandRow is not None:
+            return NoStandRow
 
         # If ActSum_df is not empty, break the loop
         if ("Connection" in ActSum_df['LABEL_Connection'].values) or (len(ActSum_df['LABEL_Activity'].unique())> 1):
@@ -862,6 +858,10 @@ def getNextConnectionDateTime(WellInfoDict, UserDateRange):
         UserDateRange["EndDate"] = new_end_datetime.date()
         UserDateRange["EndTime"] = new_end_datetime.time()
         
+        # Without this the limit below was never reached: a well still drilling with
+        # no later Connection (JNG-005, Dec 2026) requested DOME forever.
+        total_hours_adjusted += 3
+
         # # If we've adjusted more than 24 hours, stop adjusting
         if total_hours_adjusted >= max_hours_to_adjust:
             isRun = False

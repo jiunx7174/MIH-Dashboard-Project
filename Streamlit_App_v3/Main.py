@@ -48,6 +48,8 @@ def changeCompWell():
     list_del = [
         'SectionParamsTable_DataEditor',
         'SectionParamsTable_df',
+        'OverrideActivityTable_DataEditor',
+        'OverrideActivityTable_df',
         'StrtDateRT',
         'StrtTimeRT',
         'EndDateRT',

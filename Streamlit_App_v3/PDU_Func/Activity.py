@@ -63,6 +63,10 @@ def getRunCasingActivityList():
     return ["RUN CASING"]
 def getDrillActivityList():
     return ["DRILLING FORMATION", 'CIRCULATE HOLE CLEANING','CONNECTION','CIRCULATION',]
+def getNoStandActivityList():
+    """Activities that are only stated as they are: no stand, no connection. They
+    also close the stand search, so a stand never spans one of them."""
+    return ['DRILL OUT CEMENT']
 def getOverrideActivityList():
     return ['CEMENTING JOB', 'CONNECTION', 'LAY DOWN BHA', 'MAKE UP BHA', 'NPT', 'N/D BOP', 
             'N/U BOP', 
@@ -121,7 +125,7 @@ def getStandLabel(ActSum_df, DrillActivityList='default',stand_num=None, context
 
     ActSum_df = ActSum_df.reset_index(drop=True).fillna(0)
     if DrillActivityList=='default':
-        DrillActivityList = ["DRILLING FORMATION", 'DRILL OUT CEMENT','CONNECTION']
+        DrillActivityList = ["DRILLING FORMATION", 'CONNECTION']
 
 
     ActSum_df['LABEL_Activity'] = ActSum_df['LABEL_Activity'].astype(str)
@@ -183,7 +187,10 @@ def getStandLabel(ActSum_df, DrillActivityList='default',stand_num=None, context
                         PostCon_Start_idx = idx_start
                         PostCon_End_idx = ActSum_df_Stand[ActSum_df_Stand['LABEL_SubActivity']=='Reaming'].index[0]
                         ActSum_df.loc[PostCon_Start_idx:PostCon_End_idx,'LABEL_ConnectionActivity'] = 'Post Connection-'+str(stand_num)
-        if conn_idx_in_block:
+        if ActSum_df_Temp['LABEL_Activity'].iloc[0] in getNoStandActivityList():
+            # Not part of any stand: the next stand starts right after this block.
+            last_conn_idx = ActSum_df_Temp.index[-1]
+        elif conn_idx_in_block:
             last_conn_idx = conn_idx_in_block[-1]
 
     if n_ctx:
@@ -700,7 +707,13 @@ def addSectionParams (RTSensor_df, InputActivity_DB, UserDateRange="All"):
         RTSensor_df = RTSensor_df[(RTSensor_df['dt'] >= StartDateTime) & (RTSensor_df['dt'] < EndDateTime)]
 
     InputActivity_DB = InputActivity_DB.reset_index()
-    InputActivity_DB['In-Slip Run Casing Threshold'] = InputActivity_DB['In-Slip Run Casing Threshold'].fillna(-999999)
+    # Casing threshold not filled (empty or -999999): use the normal In-Slip Threshold.
+    # With -999999 every hookload was above it, so RUN CASING never had a Connection.
+    InputActivity_DB['In-Slip Run Casing Threshold'] = (
+        pd.to_numeric(InputActivity_DB['In-Slip Run Casing Threshold'], errors='coerce')
+        .replace(-999999, np.nan)
+        .fillna(InputActivity_DB['In-Slip Threshold'])
+    )
 
 
     for i,row in InputActivity_DB.iterrows():
@@ -782,7 +795,7 @@ def getROP_df(ActSum_df):
     # Calculate MidDateTime as the average of StartDateTime and EndDateTime
     ROP_df['MidDateTime'] = ROP_df['StartDateTime'] + (ROP_df['EndDateTime'] - ROP_df['StartDateTime']) / 2
 
-    idx_logic = (ROP_df['LABEL_Activity'].isin(["DRILLING FORMATION", 'CIRCULATE HOLE CLEANING','DRILL OUT CEMENT',])) & (ROP_df['LABEL_SubActivity'] == 'Connection')
+    idx_logic = (ROP_df['LABEL_Activity'].isin(["DRILLING FORMATION", 'CIRCULATE HOLE CLEANING',])) & (ROP_df['LABEL_SubActivity'] == 'Connection')
 
 
     ROP_df = ROP_df[idx_logic]
@@ -842,6 +855,10 @@ def getStandTime_df(ActSum_df):
 
         last_indices = StandTime_df.groupby("Stand Group_Pred").apply(lambda x: x.index[-1]).values
         StandTime_df = ActSum_df.copy()
+        # The row after a stand is its Connection. It is missing when the selected
+        # range (or section) ends inside a stand: that stand is then shown without
+        # connection time, instead of a KeyError for the whole Dashboard.
+        last_indices = last_indices[np.isin(last_indices + 1, StandTime_df.index)]
         StandTime_df.loc[last_indices + 1, 'Stand Group_Pred'] = StandTime_df.loc[last_indices, 'Stand Group_Pred'].values
         StandTime_df = StandTime_df[ StandTime_df['Stand Group_Pred'].str.contains(r'Drilling', case=False, na=False)]
         StandTime_df[['RotateDrillingDuration', 'SlideDrillingDuration', 'ReamingDuration', 'ConnectionDuration']] = StandTime_df[['RotateDrillingDuration', 'SlideDrillingDuration', 'ReamingDuration', 'ConnectionDuration']].astype(float)
