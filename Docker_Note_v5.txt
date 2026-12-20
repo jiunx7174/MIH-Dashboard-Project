@@ -14,7 +14,8 @@ cd $APP
 - Docker_Note_suggest.txt [2]: if the internal address does not answer, leave out --add-host below.
 - Upload Streamlit_App_v3 too and restart the FastAPI (docker restart -t 120 pdu-fastapi). It must have
   PDU_Func/WellLock.py: without it a sync and a save in v5 can change the same well at the same time.
-  Do not overwrite Streamlit_App_v3/app_config.json on the server.
+  Never overwrite Streamlit_App_v3/app_config.json or Streamlit_App_v3/Data (Section Params and
+  Override of all wells) on the server.
 - Open port 8088 in the firewall of the server and in the security group of the cloud provider.
 - Does the new base image run on this Docker?
     docker run --rm python:3.13-slim-bullseye python -c "import threading as t; x=t.Thread(target=print,args=('threads ok',)); x.start(); x.join()"

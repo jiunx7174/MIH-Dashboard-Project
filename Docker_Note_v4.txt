@@ -1,0 +1,142 @@
+RTDC v4 (Streamlit) - replaces v3 on port 8086
+==============================================
+Files: Dockerfile-v4, Streamlit_App_v4/.dockerignore
+Run the steps in this order on the server, in ONE terminal session. Add sudo if docker needs it.
+The FastAPI stays (container pdu-fastapi, port 8090, folder Streamlit_App_v3). It only gets new code.
+
+APP=/home/admin/streamlit/MIH-Dashboard-Project
+cd $APP
+
+
+[1] Check the server
+--------------------
+docker version --format '{{.Server.Version}}'
+df -h /                      # keep at least 5 GB free
+docker run --rm python:3.13-slim-bullseye python -c "import threading as t; x=t.Thread(target=print,args=('threads ok',)); x.start(); x.join()"
+
+# Where is the valid certificate of the website?
+sudo grep -rhiE '^\s*SSLCertificate(Key|Chain)?File' /etc/apache2 /etc/httpd 2>/dev/null | sort -u
+sudo openssl x509 -noout -enddate -in /etc/letsencrypt/live/pdumitradome.id/fullchain.pem
+
+Expected: /etc/letsencrypt/live/pdumitradome.id/ and a date in 2027. If it is somewhere else, change
+the three certificate lines in [5]. Do not use the old files in SSL/: they expired in March 2025.
+
+# Do DOME and the FastAPI answer on the internal address? Both must show 200.
+docker exec streamlit-server-v3.3 curl -s -m 10 -o /dev/null -w 'DOME:    %{http_code}\n' -H 'Host: pdumitradome.id' http://172.17.0.1/dome_api/
+docker exec streamlit-server-v3.3 curl -s -m 10 -o /dev/null -w 'FastAPI: %{http_code}\n' http://172.17.0.1:8090/docs
+
+If one of them is not 200, leave out the --add-host line in [5].
+
+
+[2] Backup
+----------
+B=$HOME/rtdc_backup_$(date +%Y%m%d)
+mkdir -p $B
+cp -a Streamlit_App_v3/API Streamlit_App_v3/PDU_Func Streamlit_App_v3/Page Streamlit_App_v3/app_config.json $B/
+cp -a Streamlit_App_v3/Data/*_TABLE.parquet $B/
+ls $B
+
+
+[3] New code, and the FastAPI first
+-----------------------------------
+v4 saves Section Params and Override with new addresses of the FastAPI. With the old FastAPI these fail.
+The sync runs at :00, :15, :30 and :45, so start at about 5 minutes after one of these.
+
+git status --short Streamlit_App_v3/API Streamlit_App_v3/PDU_Func Streamlit_App_v3/Page
+git fetch origin
+docker stop -t 120 pdu-fastapi
+git checkout origin/main -- Streamlit_App_v3/API Streamlit_App_v3/PDU_Func Streamlit_App_v3/Page Streamlit_App_v4 Dockerfile-v4
+mkdir -p Streamlit_App_v3/Data/WellLock
+docker start pdu-fastapi
+
+git checkout replaces only these folders. If you upload the files by hand instead: never overwrite
+Streamlit_App_v3/app_config.json or Streamlit_App_v3/Data (Section Params and Override of all wells).
+
+# Check after about 20 seconds: it must print "section-params-table/change" once
+curl -s http://localhost:8090/openapi.json | grep -o 'section-params-table/change' | head -1
+docker logs --tail 30 pdu-fastapi
+
+
+[4] Build v4
+------------
+docker build -f Dockerfile-v4 -t rtdc-v4:4.0 --build-arg GIT_COMMIT=$(git rev-parse --short origin/main) Streamlit_App_v4
+
+The last word is the build folder: Streamlit_App_v4, not a dot.
+
+
+[5] Start v4 next to v3, on port 8088
+-------------------------------------
+mkdir -p $APP/Streamlit_App_v4/Data/RealtimeCache $APP/Streamlit_App_v4/Data/SaveRecovery $APP/Streamlit_App_v4/Logs
+
+# Paste this block once. It is used again in [6].
+run_v4() {
+docker run -d --name streamlit-server-v4 \
+    --restart unless-stopped \
+    --memory 3g --memory-swap 3g \
+    --log-opt max-size=50m --log-opt max-file=5 \
+    --add-host pdumitradome.id:172.17.0.1 \
+    -p $1:8086 \
+    -v $APP/Streamlit_App_v4/Data/RealtimeCache:/streamlit-app/Streamlit_App_v4/Data/RealtimeCache \
+    -v $APP/Streamlit_App_v4/Data/SaveRecovery:/streamlit-app/Streamlit_App_v4/Data/SaveRecovery \
+    -v $APP/Streamlit_App_v4/Logs:/streamlit-app/Streamlit_App_v4/Logs \
+    -v $APP/Streamlit_App_v3/Data/WellLock:/shared/WellLock \
+    -v /etc/letsencrypt:/etc/letsencrypt:ro \
+    -e STREAMLIT_SERVER_SSL_CERT_FILE=/etc/letsencrypt/live/pdumitradome.id/fullchain.pem \
+    -e STREAMLIT_SERVER_SSL_KEY_FILE=/etc/letsencrypt/live/pdumitradome.id/privkey.pem \
+    rtdc-v4:4.0
+}
+
+run_v4 8088
+
+# Checks
+docker ps --filter name=streamlit-server-v4        # "healthy" after about a minute
+docker logs --tail 30 streamlit-server-v4
+docker exec streamlit-server-v4 cat app_config.json             # url_pdu_fastapi is not localhost
+
+# the lock folder is shared with the FastAPI: the same first number twice
+docker exec pdu-fastapi ls -di /streamlit-app/Data/WellLock
+docker exec streamlit-server-v4 ls -di /shared/WellLock
+
+Open the usual link from DOME with 8088 instead of 8086 (port 8088 must be open in the firewall and in
+the security group of the cloud provider). Look at Activity Mapping and the Dashboard of one well.
+This is the real DOME: what you save here is really saved. Try the first save on IJN 9-1 Dummy.
+
+
+[6] Replace v3
+--------------
+When nobody is saving:
+
+docker stop streamlit-server-v3.3
+docker update --restart=no streamlit-server-v3.3
+docker rename streamlit-server-v3.3 streamlit-server-v3.3-old
+docker rm -f streamlit-server-v4
+run_v4 8086
+
+# The old links work again, now with v4. The date must be in 2027:
+echo | openssl s_client -connect pdumitradome.id:8086 -servername pdumitradome.id 2>/dev/null | openssl x509 -noout -enddate
+
+# Is v3 restarted by a schedule? Change streamlit-server-v3.3 to streamlit-server-v4 there.
+crontab -l | grep -i docker
+sudo grep -rn docker /etc/cron* 2>/dev/null
+
+# After a renewal of the certificate the app must restart. With certbot:
+printf '#!/bin/sh\ndocker restart streamlit-server-v4\n' | sudo tee /etc/letsencrypt/renewal-hooks/deploy/rtdc.sh
+sudo chmod +x /etc/letsencrypt/renewal-hooks/deploy/rtdc.sh
+
+
+[7] Back to v3
+--------------
+docker rm -f streamlit-server-v4
+docker rename streamlit-server-v3.3-old streamlit-server-v3.3
+docker start streamlit-server-v3.3
+
+v3 also works with the new FastAPI. Nothing in DOME has to be changed back.
+
+
+[8] Later
+---------
+- Keep the folder Streamlit_App_v3: the FastAPI runs from it.
+- Keep Streamlit_App_v4/Data/SaveRecovery: it has the rows of a save that stopped halfway.
+- New code of v4 needs a new image: build with a new number (rtdc-v4:4.1), change the number in
+  run_v4, then: docker rm -f streamlit-server-v4; run_v4 8086
+- Log files for support: APP_DIR=$APP/Streamlit_App_v4 bash Streamlit_App_v3/Tools/collect_logs.sh
