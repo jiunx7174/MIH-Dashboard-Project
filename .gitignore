@@ -32,6 +32,9 @@ Miniconda3-latest-Linux-x86_64.sh
 
 # ---------- made while the apps run ----------
 *.log
+*.jsonl
+**/Data/SaveRecovery/
+**/Logs/
 Streamlit_App_v3/Logs/
 Streamlit_App_v3/streamlit_logs/
 Streamlit_App_v3/Data/WellLock/
@@ -45,16 +48,67 @@ Streamlit_App_v3/Data/wid_*/
 *section report (sample).html
 
 # ---------- local settings and secrets ----------
-Backup
 Streamlit_App_v3/app_config.json
 Streamlit_App_v3/Config/machine_id_v4
-Streamlit_App_v3/app_config.json
-
-Streamlit_App_v3/Logs/
-Streamlit_App_v3/streamlit_logs/
-rtcache_506_509.tgz
-streamlit_logs.tgz
-Streamlit_App_v3/app_config.json
-Streamlit_App_v3/app_config.json
 Streamlit_App_v3/.streamlit/
-SSL
+Streamlit_App_v3/.claude/
+**/.claude/settings.local.json
+Claude
+.env
+.env.*
+!.env.example
+secrets.toml
+.netrc
+.pgpass
+.htpasswd
+*credentials*.json
+*service-account*.json
+*.secret
+*.secrets
+
+# Certificates and keys (the server keeps them in SSL/)
+SSL/
+*SSL*/
+*.pem
+*.key
+*.crt
+*.cer
+*.ca
+*.csr
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.ppk
+*.ovpn
+id_rsa*
+id_ed25519*
+.ssh/
+
+# Backups made on the server, and database dumps
+Backup/
+*.sql
+*.sql.gz
+*.dump
+*.sqlite
+*.sqlite3
+*.db
+*.tar
+*.tar.gz
+*.gz
+!Streamlit_App_v*/tests/data/*.gz
+*.7z
+*.rar
+
+# ---------- AI tools ----------
+/.agents/
+
+# ---------- editor and operating system ----------
+*workspace*
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*
+*.tmp
+*.bak
