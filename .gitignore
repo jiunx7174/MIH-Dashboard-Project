@@ -1,26 +1,60 @@
+# ---------- data and office files ----------
 *.xls
 *.xlsx
 *.csv
 *.hdf
-*.pyc
 *.zip
+*.tgz
 *.part
 *.parquet
-*.log
 *.pptx
 *.pptm
-*.tgz
+Data/*
+!RealTime_Test/*
+WITSML_Development/dataset/*
+
+# ---------- notes ----------
 *.md
+# Keep the PDU design guidance.
+!/AGENTS.md
+!/design-system/pdu-rtdc/MASTER.md
+
+# ---------- Python, notebooks and Node ----------
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+node_modules/
 Python-3.8.0*
 Miniconda3-latest-Linux-x86_64.sh
-WITSML_Development/dataset/*
-!RealTime_Test/*
-Data/*
-*workspace*
-*SSL*/
+
+# ---------- made while the apps run ----------
+*.log
+Streamlit_App_v3/Logs/
+Streamlit_App_v3/streamlit_logs/
+Streamlit_App_v3/Data/WellLock/
+Streamlit_App_v3/Data/RealtimeCache*/
+Streamlit_App_v3/Data/wid_*/
+# v4 and v5 have their own .gitignore for these folders
+
+# ---------- generated output ----------
+/tmp/
+/output/
+*section report (sample).html
+
+# ---------- local settings and secrets ----------
 Backup
 Streamlit_App_v3/app_config.json
 Streamlit_App_v3/Config/machine_id_v4
+<<<<<<< HEAD
+Streamlit_App_v3/Logs/
+Streamlit_App_v3/.streamlit/
+Streamlit_App_v3/.claude/
+Claude
+
+=======
 Streamlit_App_v3/app_config.json
 
 Streamlit_App_v3/Logs/
@@ -30,3 +64,4 @@ streamlit_logs.tgz
 Streamlit_App_v3/app_config.json
 Streamlit_App_v3/app_config.json
 Streamlit_App_v3/.streamlit/
+>>>>>>> e6f2b7e45f015ad8fb67a750746ad9e3db82ba81

@@ -1,0 +1,14 @@
+# Not sent to "docker build -f Dockerfile-v4 ... Streamlit_App_v4"
+.venv
+.streamlit
+.claude
+.pytest_cache
+**/__pycache__
+**/*.pyc
+Logs
+Data/RealtimeCache
+Data/SaveRecovery
+Data/wid_*
+tests
+pytest.ini
+requirements-dev.txt

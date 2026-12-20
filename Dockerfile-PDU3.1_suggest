@@ -1,0 +1,30 @@
+# RTDC v3 - Streamlit. Commands and reasons: Docker_Note_suggest.txt
+#
+# bullseye: "buster" can no longer install packages with apt-get, and newer images
+# (bookworm, trixie) can fail with "can't start new thread" on an old Docker.
+FROM python:3.10-slim-bullseye
+
+# PYTHONUNBUFFERED    print() shows up in "docker logs" at once
+# TZ                  today() is the date in Jakarta. In UTC it is yesterday until 07:00 WIB
+# MALLOC_ARENA_MAX    freed memory goes back to the server sooner
+ENV PYTHONUNBUFFERED=1 \
+    TZ=Asia/Jakarta \
+    MALLOC_ARENA_MAX=2 \
+    STREAMLIT_SERVER_FILE_WATCHER_TYPE=none \
+    STREAMLIT_SERVER_ENABLE_WEBSOCKET_COMPRESSION=true \
+    STREAMLIT_BROWSER_GATHER_USAGE_STATS=false
+
+WORKDIR /streamlit-app/Streamlit_App_v3
+
+# Only what the app imports. requirements_PDU3.txt keeps every version the same as now.
+COPY requirements_PDU3.txt requirements_PDU3_suggest.txt /tmp/
+RUN pip install --no-cache-dir --only-binary=:all: \
+        -r /tmp/requirements_PDU3_suggest.txt -c /tmp/requirements_PDU3.txt
+
+EXPOSE 8086
+
+HEALTHCHECK --interval=60s --timeout=10s --start-period=60s --retries=3 \
+    CMD ["python", "-c", "import ssl,urllib.request as u; u.urlopen('https://127.0.0.1:8086/_stcore/health', timeout=8, context=ssl._create_unverified_context())"]
+
+# The code is not in the image: docker run mounts the project folder.
+CMD ["streamlit", "run", "Main.py"]

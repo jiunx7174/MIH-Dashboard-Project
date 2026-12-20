@@ -732,7 +732,29 @@ def ShowProgress(container, i, total):
         # container.empty()
         # container.progress(i/total)
 
-def DomeGetRealtimeSensorData(WellInfoDict, UserDateRange, hours=0.5, show_progress=True,runOnStreamlit=True, _container=None):
+# A hole in the realtime data this long means the dataset is missing on the server.
+# Shorter ones are normal and are interpolated.
+SENSOR_GAP_MINUTES = 30
+
+def findSensorGaps(sample_times, start, end):
+    """Parts of start - end without realtime data, as (from, to, is_edge). is_edge: before
+    the first or after the last sample, where nothing can be interpolated."""
+    start, end = pd.Timestamp(start), pd.Timestamp(end)
+    if len(sample_times) == 0:
+        return [(start, end, True)]
+    t = pd.Series(pd.to_datetime(sample_times)).sort_values().reset_index(drop=True)
+    gaps = []
+    if t.iloc[0] - start > pd.Timedelta(minutes=1):
+        gaps.append((start, t.iloc[0], True))
+    for i in t.index[t.diff() >= pd.Timedelta(minutes=SENSOR_GAP_MINUTES)]:
+        gaps.append((t[i - 1], t[i], False))
+    if end - t.iloc[-1] > pd.Timedelta(minutes=1):
+        gaps.append((t.iloc[-1], end, True))
+    return gaps
+
+def DomeGetRealtimeSensorData(WellInfoDict, UserDateRange, hours=0.5, show_progress=True,runOnStreamlit=True, _container=None, return_gaps=False):
+    """return_gaps: return (data, findSensorGaps) instead of only the data, and
+    (None, gaps) instead of stopping the page when there is no data at all."""
     _t0 = time.time()
     _vlog(WellInfoDict)
     active_start_date = datetime.strptime(WellInfoDict['ActiveDate'], '%Y-%m-%d').date()
@@ -834,6 +856,9 @@ def DomeGetRealtimeSensorData(WellInfoDict, UserDateRange, hours=0.5, show_progr
     if show_progress:
         _container.empty()
     if Realtime_List == []:
+        if return_gaps:
+            return None, findSensorGaps([], f"{UserDateRange['StartDate']} {UserDateRange['StartTime']}",
+                                        f"{UserDateRange['EndDate']} {UserDateRange['EndTime']}")
         st.warning(f"No data found for {UserDateRange['StartDate']} {UserDateRange['StartTime']} - {UserDateRange['EndDate']} {UserDateRange['EndTime']}")
         st.stop()
         # return pd.DataFrame(columns=column_list)
@@ -865,10 +890,14 @@ def DomeGetRealtimeSensorData(WellInfoDict, UserDateRange, hours=0.5, show_progr
         ProgressStatus.empty()
     # return filtered_DF
     MemLogger.checkpoint("realtime_filtered", wid=WellInfoDict["wid"], df=filtered_DF)
+    if return_gaps:
+        Gaps = findSensorGaps(filtered_DF['dt'], start, end)
+        if filtered_DF.empty:
+            return None, Gaps
     Result_DF = interpolateRealtimeData(filtered_DF, grid_end=end)
     print(f"[realtime] wid={WellInfoDict['wid']} {start} -> {end} chunks={len(StartEndList)} "
           f"with_data={n_chunks_with_data} rows={len(Result_DF)} in {time.time() - _t0:.1f}s")
-    return Result_DF
+    return (Result_DF, Gaps) if return_gaps else Result_DF
 
 
 # Activity Log
@@ -1373,6 +1402,52 @@ def DomeInsertActivitySummaryData(WellInfoDict, ActSumdf, insert_remark=False, i
     #     time.sleep(3)
     #     ProgressBarContainer.empty()
 
+# Written in Remarks of the rows a recalculation had to leave as they are.
+NO_SENSOR_REMARK = "Recalculate failed: realtime data unavailable, contact admin."
+
+def cleanRemark(remark):
+    """Stored remark as plain text ('' if empty), without NO_SENSOR_REMARK."""
+    if pd.isna(remark) or str(remark).strip() in ('nan', 'None', '<NA>'):
+        return ""
+    parts = [p.strip() for p in str(remark).replace(NO_SENSOR_REMARK, "").split(" | ")]
+    return " | ".join(p for p in parts if p)
+
+def getRowsWithoutSensor(Stored_df, gaps, recalculated_ranges=()):
+    """Stored Activity Summary rows that cannot be calculated again, because their
+    realtime data is no longer on the server. A recalculation must keep them.
+
+    - Before the first or after the last sample: every row touching that part.
+    - Inside a long hole: the rows that lie completely in it. Except those touching
+      recalculated_ranges (overrides): an override must also work while the sensors
+      are off, and there the interpolated data is enough."""
+    if Stored_df.empty:
+        return Stored_df
+    s, e = pd.to_datetime(Stored_df['StartDateTime']), pd.to_datetime(Stored_df['EndDateTime'])
+    keep = pd.Series(False, index=Stored_df.index)
+    override = pd.Series(False, index=Stored_df.index)
+    for r_start, r_end in recalculated_ranges:
+        override |= (s <= pd.Timestamp(r_end)) & (e >= pd.Timestamp(r_start))
+    for g_start, g_end, is_edge in gaps:
+        inside = (s >= g_start) & (e <= g_end)
+        if is_edge:
+            overlap = e.clip(upper=g_end) - s.clip(lower=g_start)
+            keep |= inside | (overlap > pd.Timedelta(minutes=1))
+        else:
+            keep |= inside & ~override
+    return Stored_df[keep]
+
+def addNoSensorRemark(WellInfoDict, Rows_df):
+    """Add NO_SENSOR_REMARK to the Remarks of stored rows, after what is already written
+    there. One row at a time: these rows cannot be made again from realtime data."""
+    for i in range(len(Rows_df)):
+        Row_df = Rows_df.iloc[[i]].copy()
+        old = Row_df['Remarks'].iloc[0] if 'Remarks' in Row_df.columns else ""
+        if NO_SENSOR_REMARK in str(old):
+            continue
+        Row_df['Remarks'] = " | ".join(r for r in (cleanRemark(old), NO_SENSOR_REMARK) if r)
+        DomeDeleteActivitySummaryData(Row_df['StartDateTime'].astype('str').tolist(), WellInfoDict)
+        DomeInsertActivitySummaryData(WellInfoDict, Row_df, insert_remark=True, insert_pic=True)
+
 def carryOverRemarkPIC(Stored_df, New_df, PIC=None, PIC_range=None):
     """Remarks and PIC for recalculated Activity Summary rows. The recalculation
     rebuilds rows from sensor data only, so both would be lost otherwise.
@@ -1403,7 +1478,8 @@ def carryOverRemarkPIC(Stored_df, New_df, PIC=None, PIC_range=None):
         # overlap[new, stored]; negative = gap between the two rows
         overlap = np.minimum.outer(n_end, s_end) - np.maximum.outer(n_start, s_start)
 
-        for j, remark in enumerate(_text('Remarks')):
+        # cleanRemark: the rows are calculated again, so NO_SENSOR_REMARK no longer applies
+        for j, remark in enumerate(cleanRemark(r) for r in _text('Remarks')):
             target = remarks[int(overlap[:, j].argmax())]
             if remark and remark not in target:
                 target.append(remark)
@@ -1421,12 +1497,15 @@ def carryOverRemarkPIC(Stored_df, New_df, PIC=None, PIC_range=None):
     New_df['PIC'] = pics
     return New_df
 
-def replaceActivitySummaryData(WellInfoDict, UserDateRange, New_df, PIC=None, PIC_range=None, runOnStreamlit=False):
+def replaceActivitySummaryData(WellInfoDict, UserDateRange, New_df, PIC=None, PIC_range=None, runOnStreamlit=False, Kept_df=None):
     """Replace the stored Activity Summary rows of UserDateRange with New_df, keeping
     Remarks and PIC (see carryOverRemarkPIC). Everything that can fail on bad data
     runs before the delete. raise_on_error: if DOME fails to answer, stop here
-    instead of inserting on top of the old rows."""
+    instead of inserting on top of the old rows.
+    Kept_df: stored rows that stay as they are (see getRowsWithoutSensor)."""
     Stored_df = DomeGetActivitySummaryData(WellInfoDict, UserDateRange, raise_on_error=True)
+    if Kept_df is not None and not Kept_df.empty:
+        Stored_df = Stored_df[~Stored_df['StartDateTime'].astype('str').isin(Kept_df['StartDateTime'].astype('str'))]
     New_df = carryOverRemarkPIC(Stored_df, New_df, PIC=PIC, PIC_range=PIC_range)
     DeleteList = Stored_df['StartDateTime'].astype('str').tolist() if not Stored_df.empty else []
     DomeDeleteActivitySummaryData(DeleteList, WellInfoDict, runOnStreamlit=runOnStreamlit)

@@ -1,0 +1,60 @@
+# PDU theme, dark and light. Used by .streamlit/config.toml (local) and Config/config.toml (server)
+# through theme.base. Users pick dark or light in the menu at the top right.
+[theme]
+primaryColor = "#EF5A2A"        # PDU logo orange
+font = "IBM Plex Sans, sans-serif"   # the font of pduid.com
+baseFontSize = 15
+baseRadius = "6px"
+showWidgetBorder = true
+headingFontSizes = ["1.9rem", "1.35rem", "1.1rem"]
+headingFontWeights = [600, 600, 600]
+metricValueFontSize = "1.9rem"
+metricValueFontWeight = 500
+paddingTop = "0.6rem"
+paddingBottom = "2rem"
+
+[[theme.fontFaces]]
+family = "IBM Plex Sans"
+url = "app/static/ibm-plex-sans.woff2"
+weight = "100 700"
+style = "normal"
+
+[theme.dark]
+backgroundColor = "#14191D"
+secondaryBackgroundColor = "#222B31"
+textColor = "#E9EDEF"
+linkColor = "#F58A66"
+borderColor = "#323E46"
+orangeColor = "#EF5A2A"
+blueColor = "#338CED"
+greenColor = "#00A888"
+grayColor = "#8CC8DC"
+codeTextColor = "#9FACB4"
+dataframeBorderColor = "#29333A"
+dataframeHeaderBackgroundColor = "#1B2227"
+chartCategoricalColors = ["#EF5A2A", "#338CED", "#00A888", "#8A979F"]
+
+[theme.dark.sidebar]
+backgroundColor = "#0F1316"
+secondaryBackgroundColor = "#1B2227"
+borderColor = "#29333A"
+
+[theme.light]
+backgroundColor = "#F4F6F7"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#212020"
+linkColor = "#B83A12"
+borderColor = "#CFD7DB"
+orangeColor = "#EF5A2A"
+blueColor = "#257DE0"
+greenColor = "#00937A"
+grayColor = "#2B6F8C"
+codeTextColor = "#5C6A72"
+dataframeBorderColor = "#E1E7EA"
+dataframeHeaderBackgroundColor = "#F4F6F7"
+chartCategoricalColors = ["#EF5A2A", "#257DE0", "#00937A", "#7B8890"]
+
+[theme.light.sidebar]
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F4F6F7"
+borderColor = "#DCE3E6"

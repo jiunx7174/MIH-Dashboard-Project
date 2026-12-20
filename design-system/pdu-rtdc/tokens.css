@@ -1,0 +1,54 @@
+/* PDU public website colors, followed by proposed RTDC interface roles.
+   Apply data-pdu-theme to a container to switch the roles. */
+:root {
+  --pdu-orange: #EF5A2A;
+  --pdu-ink: #212020;
+  --pdu-peach: #FFB098;
+  --pdu-tint: #FFF7F5;
+  --pdu-paper: #FFFFFF;
+  --pdu-mist: #F8F8F8;
+  --pdu-rule: #D4D4D4;
+  --pdu-teal: #00A69E;
+  --pdu-blue: #5689FF;
+  --pdu-red: #FF5659;
+  --pdu-yellow: #FFCA3A;
+  --pdu-font: "IBM Plex Sans", sans-serif;
+  --pdu-radius: 6px;
+  --pdu-unit: 8px;
+}
+:root, [data-pdu-theme="light"] {
+  --canvas: #F4F6F7;
+  --panel: var(--pdu-paper);
+  --track: #F4F7F8;
+  --text: var(--pdu-ink);
+  --muted: #5C6A72;
+  --border: #CFD7DB;
+  --action: #B83A12;
+  --selection: var(--pdu-tint);
+  --curve: #2B6F8C;
+  --connected: #006B59;
+  --delayed: #815000;
+  --offline: #AE313A;
+  --drilling: var(--pdu-orange);
+  --circulation: #257DE0;
+  --tripping: #00937A;
+  --other: #7B8890;
+}
+[data-pdu-theme="dark"] {
+  --canvas: #14191D;
+  --panel: #1B2227;
+  --track: #222B31;
+  --text: #E9EDEF;
+  --muted: #9FACB4;
+  --border: #323E46;
+  --action: #F58A66;
+  --selection: #382923;
+  --curve: #8CC8DC;
+  --connected: #63DAC1;
+  --delayed: var(--pdu-yellow);
+  --offline: #FF9297;
+  --drilling: var(--pdu-orange);
+  --circulation: #338CED;
+  --tripping: #00A888;
+  --other: #8A979F;
+}

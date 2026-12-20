@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parama Data Unit · Digital brand guide</title>
+<link rel="icon" href="../../Streamlit_App_v5/assets/symbol.png">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="guide.css">
+<script defer src="guide.js"></script>
+</head>
+<body>
+<a class="skip" href="#identity">Skip to guide</a>
+<header><nav aria-label="Guide sections">
+<a href="#top" class="home"><img src="../../Streamlit_App_v5/assets/symbol.png" alt="" width="30" height="30">PDU <span>Brand guide</span></a>
+<div class="links"><a href="#identity">Identity</a><a href="#colors">Color</a><a href="#type">Type</a><a href="#dashboard">Dashboard</a></div>
+</nav></header>
+<main id="top">
+<section class="cover">
+<svg id="strata" viewBox="0 0 1280 720" preserveAspectRatio="none" aria-hidden="true"></svg>
+<div class="wrap">
+<div class="eyebrow"><i></i> Digital brand guide &nbsp; / &nbsp; Proposal 01</div>
+<h1>Parama<br>Data Unit</h1>
+<img class="star" src="../../Streamlit_App_v5/assets/symbol.png" alt="PDU eight-ray symbol">
+<p>Drilling data from the wellsite<br>to the operations room.</p>
+<div class="edge"><span>Identity &amp; application</span><span>pduid.com</span></div>
+</div>
+</section>
+
+<section id="identity"><div class="wrap">
+<div class="eyebrow"><i></i> 01 &nbsp; / &nbsp; Identity</div>
+<h2>The PDU mark</h2>
+<p class="intro">Use the full logo on reports and company materials. In a narrow navigation bar, pair the eight-ray symbol with the product name.</p>
+<div class="marks">
+<figure><img src="../../Streamlit_App_v5/assets/logo_on_light.png" alt="Parama Data Unit logo with dark lettering"><figcaption>Light backgrounds</figcaption></figure>
+<figure><img src="../../Streamlit_App_v5/assets/logo_on_dark.png" alt="Parama Data Unit logo with white lettering"><figcaption>Dark backgrounds</figcaption></figure>
+<figure><img src="../../Streamlit_App_v5/assets/symbol.png" alt="Orange PDU symbol"><figcaption>Compact spaces</figcaption></figure>
+</div>
+<div class="notes"><article><h3>Clear space</h3><p>Leave at least a quarter of the symbol’s width clear on every side. Keep the original proportions.</p></article>
+<article><h3>Original color</h3><p>The website symbol uses #EF5929. Keep the artwork intact and use #EF5A2A for interface accents.</p></article></div>
+<div class="edge"><a href="https://pduid.com/icons/icon-default.svg">Source · PDU website symbol</a><span>01 / 04</span></div>
+</div></section>
+
+<section id="colors"><div class="wrap">
+<div class="eyebrow"><i></i> 02 &nbsp; / &nbsp; Color</div>
+<h2>Orange for emphasis</h2>
+<p class="intro">Start with ink on white. Use orange to draw attention to a selection or a key detail. Keep the supporting colors for distinct categories.</p>
+<div class="swatchhead"><h3>Core colors</h3><span class="interactive" id="feedback" role="status">Select a color to copy its hex value</span></div>
+<div id="core" class="swatches"></div>
+<h3>Supporting colors</h3>
+<div id="support" class="swatches"></div>
+<div class="pairings">
+<div><strong>Aa</strong> Ink on orange <b>4.77:1</b></div>
+<div><strong>Aa</strong> Link on white <b>5.75:1</b></div>
+<div><strong>Aa</strong> Link on dark <b>6.68:1</b></div>
+</div>
+<p class="caption">For small text, use ink on orange. White on orange measures 3.41:1, below the 4.5:1 target.</p>
+<div class="edge"><a href="https://pduid.com/build/assets/app-CNhZug29.css">Source · PDU website palette</a><span>02 / 04</span></div>
+</div></section>
+
+<section id="type"><div class="wrap">
+<div class="eyebrow"><i></i> 03 &nbsp; / &nbsp; Typography</div>
+<h2>IBM Plex Sans</h2>
+<p class="intro">Keep the company’s typeface across reports and dashboards. Use sentence case for controls and align digits in columns so changes are easy to spot.</p>
+<div class="specimen">
+<div class="glyph"><div>Aa<span>.</span></div><p>0123456789</p></div>
+<div class="scale">
+<div><small>Company name · 32 px / 700</small><strong>PARAMA DATA UNIT</strong></div>
+<div><small>Section · 24 px / 700</small><b>Drilling performance</b></div>
+<div><small>Metric · 32 px / 600</small><em>2,486.2 <span>m</span></em></div>
+<div><small>Body · 16 px / 400</small>Measured depth at the last update.</div>
+<div><small>Navigation · 14 px / 600</small><span>Well overview</span></div>
+</div>
+</div>
+<div class="edge"><a href="https://pduid.com/build/assets/index-CGUuA4Zg.css">Source · PDU homepage typography</a><span>03 / 04</span></div>
+</div></section>
+
+<section id="dashboard"><div class="wrap">
+<div class="eyebrow"><i></i> 04 &nbsp; / &nbsp; Dashboard template</div>
+<div class="title"><h2>Drilling operations</h2>
+<div class="toggle interactive" role="group" aria-label="Dashboard appearance">
+<button aria-pressed="true" data-mode="dark">Dark</button><button aria-pressed="false" data-mode="light">Light</button>
+</div></div>
+<p class="intro">The dashboard keeps the well, activity and sample time in view. <span class="interactive">Select a measurement to inspect its trend.</span></p>
+<div id="demo" data-pdu-theme="dark">
+<div class="demohead"><div><img src="../../Streamlit_App_v5/assets/symbol.png" width="32" height="32" alt="PDU"><strong>RTDC</strong><span>Rig 07 &nbsp; / &nbsp; Well A-12</span></div><div><b>Sample data</b><time>14:30 WIB</time></div></div>
+<div role="group" aria-label="Trend measurement" id="readings"></div>
+<div class="trend">
+<div class="charthead"><h3 id="charttitle"></h3><span>Last 30 minutes</span></div>
+<div id="graph"></div>
+<div class="activity"><span>Drilling</span><span>Circulation</span><span>Drilling</span></div>
+<div class="timeaxis"><span>14:00</span><span>14:10</span><span>14:20</span><span>14:30</span></div>
+</div>
+<div class="bottom"><div id="summary" role="status"></div>
+<details class="interactive"><summary>View readings</summary><table><caption id="tabletitle"></caption><thead><tr><th scope="col">Time (WIB)</th><th scope="col" id="unit"></th></tr></thead><tbody></tbody></table></details>
+</div>
+</div>
+<div class="edge"><span>Proposed RTDC application · Simulated readings</span><span>04 / 04</span></div>
+</div></section>
+</main>
+<footer><div><b>Parama Data Unit</b><span>Design proposal based on <a href="https://pduid.com/">pduid.com</a> and the PDU dashboard.</span><a href="#top">Back to top ↑</a></div></footer>
+</body></html>

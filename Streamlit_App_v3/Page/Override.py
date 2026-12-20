@@ -390,12 +390,31 @@ def SyncUpdateRealtimeData(WellInfoDict, list_startdatetime, list_enddatetime, r
         list_startdatetime, list_enddatetime = SimplifyTimeRange(list_startdatetime, list_enddatetime)
     # TODO uncomment the code below
     for startdatetime, enddatetime in zip(list_startdatetime, list_enddatetime):
-        DomeUpdateRealtimeData(WellInfoDict, startdatetime, enddatetime, runOnStreamlit=runOnStreamlit, PIC=PIC)
+        Kept_DF = DomeUpdateRealtimeData(WellInfoDict, startdatetime, enddatetime, runOnStreamlit=runOnStreamlit,
+                                         PIC=PIC, from_override=True)
+        if runOnStreamlit and not Kept_DF.empty:
+            # a toast, because the page reruns right after this
+            st.toast(keptRowsMessage(Kept_DF), icon="⚠️")
+
+def keptRowsMessage(Kept_DF):
+    """Which hours were not recalculated, for the user."""
+    hours = []
+    for start, end in zip(pd.to_datetime(Kept_DF['StartDateTime']), pd.to_datetime(Kept_DF['EndDateTime'])):
+        if hours and start - hours[-1][1] <= pd.Timedelta(seconds=10):
+            hours[-1][1] = end
+        else:
+            hours.append([start, end])
+    hours = ", ".join(f"{start} - {end}" for start, end in hours)
+    return f"Not recalculated, because the realtime data is not available on the server (the old rows are kept): {hours}"
 
 def DomeUpdateRealtimeData(WellInfoDict:dict, 
                startdatetime: str ,
-               enddatetime: str , runOnStreamlit=False, PIC=None):
-    """PIC: user who started the recalculation. None (API call) keeps the stored PIC."""
+               enddatetime: str , runOnStreamlit=False, PIC=None, from_override=False):
+    """PIC: user who started the recalculation. None (API call) keeps the stored PIC.
+    from_override: the range is that of an added, changed or deleted override.
+
+    Stored rows whose realtime data is no longer on the server are kept. Returns those
+    inside the range; if a user asked for it (PIC), they also get a note in Remarks."""
 
     # WellInfoDict = {
     # "cid": cid,
@@ -505,12 +524,33 @@ def DomeUpdateRealtimeData(WellInfoDict:dict,
     # "EndTime": EndDateTime_obj.time()
     # }
     # df_list.append(pd.DataFrame.from_records([UserDateRange_Sync]))
-    RTSensor_DF = IO_Data.DomeGetRealtimeSensorData(WellInfoDict,
+    RTSensor_DF, SensorGaps = IO_Data.DomeGetRealtimeSensorData(WellInfoDict,
                                                         UserDateRange_Sync, 
                                                         hours=0.5, 
                                                         show_progress=False, 
                                                         runOnStreamlit=False,
+                                                        return_gaps=True,
                                                         )
+    Override_df = IO_Data.DomeOverrideActivity_Get(WellInfoDict)
+    # Rows without realtime data cannot be made again, so they must not be deleted.
+    OverrideRanges = list(zip(Override_df['StartDateTime'], Override_df['EndDateTime']))
+    if from_override:
+        OverrideRanges.append((StartDateTime_obj, EndDateTime_obj))
+    Kept_DF = IO_Data.getRowsWithoutSensor(
+        IO_Data.DomeGetActivitySummaryData(WellInfoDict, UserDateRange_Sync, raise_on_error=True)
+               .sort_values('StartDateTime', ignore_index=True),
+        SensorGaps, OverrideRanges)
+    KeptStart, KeptEnd = pd.to_datetime(Kept_DF['StartDateTime']), pd.to_datetime(Kept_DF['EndDateTime'])
+    if not Kept_DF.empty:
+        print(f"[override] wid={WellInfoDict['wid']} no realtime data for {len(Kept_DF)} stored rows, kept: "
+              f"{KeptStart.min()} - {KeptEnd.max()}")
+    KeptInRange_DF = Kept_DF[(KeptStart < EndDateTime_obj) & (KeptEnd >= StartDateTime_obj)]
+    if RTSensor_DF is None:
+        if PIC is not None:
+            IO_Data.addNoSensorRemark(WellInfoDict, KeptInRange_DF)
+        if runOnStreamlit and KeptInRange_DF.empty:
+            st.warning(f"No data found for {StartDateTime_obj} - {EndDateTime_obj}")
+        return KeptInRange_DF
     MemLogger.checkpoint("realtime_downloaded", df=RTSensor_DF)
     RigActivity_DF = (IO_Data.getRigActivity(WellInfoDict, 
                     start_date="2000-01-01 00:00:01", 
@@ -531,27 +571,49 @@ def DomeUpdateRealtimeData(WellInfoDict:dict,
                         DrillActivityList='default', 
                         OverrideActivityList='default')
     MemLogger.checkpoint("subactivity_predicted", df=RTSensor_DF)
-    Override_df = IO_Data.DomeOverrideActivity_Get(WellInfoDict)
     RTSensor_DF = Activity.Override(RTSensor_DF, Override_df)
 
     # TODO add the override labelling here
 
     MemLogger.checkpoint("override_applied", df=RTSensor_DF, override_rows=len(Override_df))
-    ActivitySummary_DF= Activity.groupActivity(RTSensor_DF , DrillActivityList='default')
+    Parts = [RTSensor_DF]
+    if not Kept_DF.empty:
+        # Only the hours between the kept rows, each part on its own: otherwise the same
+        # activity before and after a kept row becomes one row on top of it.
+        is_kept = pd.Series(False, index=RTSensor_DF.index)
+        for kept_start, kept_end in zip(KeptStart, KeptEnd):
+            is_kept |= (RTSensor_DF['dt'] >= kept_start) & (RTSensor_DF['dt'] <= kept_end)
+        Parts = [part.copy() for _, part in RTSensor_DF[~is_kept].groupby(is_kept.cumsum()[~is_kept])]
+    Parts = [Activity.cleanFalseSensor(Activity.groupActivity(part, DrillActivityList='default')) for part in Parts]
+    if not Parts:
+        if PIC is not None:
+            IO_Data.addNoSensorRemark(WellInfoDict, KeptInRange_DF)
+        return KeptInRange_DF
+    ActivitySummary_DF = pd.concat(Parts, ignore_index=True)
     MemLogger.checkpoint("grouped", df=ActivitySummary_DF)
-    ActivitySummary_DF = Activity.cleanFalseSensor(ActivitySummary_DF)
     # Stored rows back to the previous Connection, so the first stand of the
     # window is grouped (otherwise it stays without Stand Group ID).
     StandContext_DF = IO_Data.getStandContext(WellInfoDict, UserDateRange_Sync)
+    if not Kept_DF.empty:
+        # The kept rows are only there for the stand grouping (their Connections end a
+        # stand) and are taken out again: they are not written.
+        NewStart = ActivitySummary_DF['StartDateTime']
+        ActivitySummary_DF = pd.concat([ActivitySummary_DF, Activity._alignContextRows(Kept_DF, ActivitySummary_DF)],
+                                       ignore_index=True).sort_values('StartDateTime', ignore_index=True)
     ActivitySummary_DF = Activity.getStandLabel(ActivitySummary_DF, context_df=StandContext_DF)
+    if not Kept_DF.empty:
+        ActivitySummary_DF = ActivitySummary_DF[ActivitySummary_DF['StartDateTime'].isin(NewStart)].reset_index(drop=True)
     MemLogger.checkpoint("stand_labelled", df=ActivitySummary_DF)
     # Remarks are kept. PIC is only set on the range the user asked for, not on the
     # extra rows of the widened window.
     IO_Data.replaceActivitySummaryData(WellInfoDict, UserDateRange_Sync, ActivitySummary_DF,
                                        PIC=PIC, PIC_range=(StartDateTime_obj, EndDateTime_obj),
-                                       runOnStreamlit=runOnStreamlit)
+                                       runOnStreamlit=runOnStreamlit, Kept_df=Kept_DF)
+    if PIC is not None:
+        IO_Data.addNoSensorRemark(WellInfoDict, KeptInRange_DF)
     print(f"[override] activity summary updated wid={WellInfoDict['wid']} rows={len(ActivitySummary_DF)}")
     IO_Data._vlog(ActivitySummary_DF)
+    return KeptInRange_DF
 
 
 

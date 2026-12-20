@@ -1,0 +1,1220 @@
+[
+{
+"id": "22",
+"dt": "2024-02-04 11:40:06",
+"actcode": "0",
+"activity": "Undefined Status"
+},
+{
+"id": "26",
+"dt": "2024-02-05 06:25:10",
+"actcode": "0",
+"activity": "Undefined Status"
+},
+{
+"id": "40",
+"dt": "2024-02-06 11:22:40",
+"actcode": "0",
+"activity": "Undefined Status"
+},
+{
+"id": "89",
+"dt": "2024-02-11 22:14:41",
+"actcode": "0",
+"activity": "Undefined Status"
+},
+{
+"id": "186",
+"dt": "2024-02-19 22:19:44",
+"actcode": "0",
+"activity": "Undefined Status"
+},
+{
+"id": "194",
+"dt": "2024-02-22 10:52:56",
+"actcode": "0",
+"activity": "Undefined Status"
+},
+{
+"id": "197",
+"dt": "2024-02-22 13:51:37",
+"actcode": "0",
+"activity": "Undefined Status"
+},
+{
+"id": "200",
+"dt": "2024-02-22 13:51:46",
+"actcode": "0",
+"activity": "Undefined Status"
+},
+{
+"id": "207",
+"dt": "2025-02-05 20:26:00",
+"actcode": "0",
+"activity": "Undefined Status"
+},
+{
+"id": "4",
+"dt": "2024-02-02 17:02:53",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "6",
+"dt": "2024-02-03 01:46:41",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "8",
+"dt": "2024-02-03 05:05:28",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "10",
+"dt": "2024-02-03 11:37:51",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "12",
+"dt": "2024-02-03 17:36:22",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "14",
+"dt": "2024-02-03 17:43:22",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "19",
+"dt": "2024-02-04 07:30:40",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "33",
+"dt": "2024-02-06 01:49:32",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "35",
+"dt": "2024-02-06 02:18:31",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "37",
+"dt": "2024-02-06 06:02:36",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "50",
+"dt": "2024-02-07 17:05:39",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "52",
+"dt": "2024-02-07 23:14:38",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "54",
+"dt": "2024-02-08 04:31:51",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "56",
+"dt": "2024-02-08 07:52:21",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "58",
+"dt": "2024-02-08 08:08:43",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "60",
+"dt": "2024-02-08 11:11:11",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "62",
+"dt": "2024-02-08 17:35:14",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "64",
+"dt": "2024-02-09 03:28:30",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "66",
+"dt": "2024-02-09 10:23:58",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "68",
+"dt": "2024-02-09 17:06:42",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "75",
+"dt": "2024-02-10 07:18:39",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "77",
+"dt": "2024-02-10 15:25:58",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "79",
+"dt": "2024-02-11 01:26:59",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "81",
+"dt": "2024-02-11 02:53:03",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "83",
+"dt": "2024-02-11 13:51:37",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "103",
+"dt": "2024-02-14 17:22:30",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "105",
+"dt": "2024-02-14 17:45:09",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "107",
+"dt": "2024-02-14 20:04:29",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "109",
+"dt": "2024-02-15 01:53:59",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "111",
+"dt": "2024-02-15 05:52:18",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "113",
+"dt": "2024-02-15 08:50:06",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "115",
+"dt": "2024-02-15 12:29:32",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "117",
+"dt": "2024-02-15 12:36:02",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "119",
+"dt": "2024-02-15 14:56:45",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "121",
+"dt": "2024-02-15 17:23:57",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "123",
+"dt": "2024-02-15 20:13:35",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "125",
+"dt": "2024-02-15 21:50:28",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "127",
+"dt": "2024-02-15 22:59:55",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "129",
+"dt": "2024-02-16 01:45:18",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "131",
+"dt": "2024-02-16 05:10:05",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "133",
+"dt": "2024-02-16 06:10:47",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "137",
+"dt": "2024-02-16 13:18:26",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "139",
+"dt": "2024-02-16 16:56:48",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "141",
+"dt": "2024-02-16 19:59:02",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "143",
+"dt": "2024-02-16 22:26:00",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "145",
+"dt": "2024-02-17 00:41:05",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "147",
+"dt": "2024-02-17 01:14:33",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "149",
+"dt": "2024-02-17 04:29:46",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "151",
+"dt": "2024-02-17 06:11:05",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "153",
+"dt": "2024-02-17 07:16:09",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "155",
+"dt": "2024-02-17 10:16:17",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "157",
+"dt": "2024-02-17 13:58:16",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "159",
+"dt": "2024-02-17 14:00:51",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "161",
+"dt": "2024-02-17 17:29:58",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "163",
+"dt": "2024-02-17 20:50:14",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "166",
+"dt": "2024-02-18 10:00:47",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "168",
+"dt": "2024-02-18 16:20:29",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "170",
+"dt": "2024-02-18 21:27:36",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "172",
+"dt": "2024-02-19 00:20:09",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "174",
+"dt": "2024-02-19 02:28:24",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "176",
+"dt": "2024-02-19 04:12:54",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "178",
+"dt": "2024-02-19 04:15:08",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "204",
+"dt": "2025-02-04 00:15:00",
+"actcode": "2",
+"activity": "Drilling"
+},
+{
+"id": "5",
+"dt": "2024-02-03 01:46:34",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "7",
+"dt": "2024-02-03 03:43:42",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "9",
+"dt": "2024-02-03 10:09:07",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "11",
+"dt": "2024-02-03 17:22:31",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "13",
+"dt": "2024-02-03 17:40:48",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "15",
+"dt": "2024-02-03 18:46:40",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "34",
+"dt": "2024-02-06 02:13:38",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "36",
+"dt": "2024-02-06 05:44:18",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "51",
+"dt": "2024-02-07 21:36:57",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "53",
+"dt": "2024-02-08 04:14:34",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "55",
+"dt": "2024-02-08 07:03:55",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "57",
+"dt": "2024-02-08 07:56:48",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "59",
+"dt": "2024-02-08 10:57:52",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "61",
+"dt": "2024-02-08 17:23:22",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "63",
+"dt": "2024-02-09 03:09:23",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "65",
+"dt": "2024-02-09 10:12:16",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "67",
+"dt": "2024-02-09 16:54:50",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "74",
+"dt": "2024-02-10 07:12:00",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "76",
+"dt": "2024-02-10 14:41:32",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "78",
+"dt": "2024-02-11 01:26:49",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "80",
+"dt": "2024-02-11 02:37:32",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "82",
+"dt": "2024-02-11 13:40:35",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "106",
+"dt": "2024-02-14 18:57:57",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "110",
+"dt": "2024-02-15 05:42:46",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "112",
+"dt": "2024-02-15 08:41:09",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "114",
+"dt": "2024-02-15 12:25:16",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "116",
+"dt": "2024-02-15 12:30:09",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "118",
+"dt": "2024-02-15 14:52:42",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "120",
+"dt": "2024-02-15 17:16:18",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "122",
+"dt": "2024-02-15 20:06:05",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "124",
+"dt": "2024-02-15 21:50:21",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "126",
+"dt": "2024-02-15 22:51:28",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "128",
+"dt": "2024-02-16 01:36:17",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "130",
+"dt": "2024-02-16 05:03:46",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "134",
+"dt": "2024-02-16 09:49:14",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "138",
+"dt": "2024-02-16 16:41:34",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "140",
+"dt": "2024-02-16 19:49:03",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "142",
+"dt": "2024-02-16 22:18:58",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "144",
+"dt": "2024-02-17 00:41:00",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "146",
+"dt": "2024-02-17 01:07:29",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "148",
+"dt": "2024-02-17 04:21:43",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "150",
+"dt": "2024-02-17 06:11:00",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "152",
+"dt": "2024-02-17 07:03:55",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "154",
+"dt": "2024-02-17 10:06:29",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "156",
+"dt": "2024-02-17 13:49:13",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "158",
+"dt": "2024-02-17 14:00:44",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "160",
+"dt": "2024-02-17 17:15:52",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "162",
+"dt": "2024-02-17 20:45:14",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "167",
+"dt": "2024-02-18 16:08:00",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "169",
+"dt": "2024-02-18 21:16:48",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "171",
+"dt": "2024-02-19 00:14:04",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "173",
+"dt": "2024-02-19 02:21:07",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "175",
+"dt": "2024-02-19 04:04:46",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "177",
+"dt": "2024-02-19 04:15:01",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "202",
+"dt": "2024-08-29 14:10:00",
+"actcode": "3",
+"activity": "Connection (drilling)"
+},
+{
+"id": "18",
+"dt": "2024-02-04 02:51:26",
+"actcode": "4",
+"activity": "Reaming"
+},
+{
+"id": "25",
+"dt": "2024-02-05 02:21:41",
+"actcode": "4",
+"activity": "Reaming"
+},
+{
+"id": "32",
+"dt": "2024-02-05 23:39:36",
+"actcode": "4",
+"activity": "Reaming"
+},
+{
+"id": "46",
+"dt": "2024-02-07 03:26:09",
+"actcode": "4",
+"activity": "Reaming"
+},
+{
+"id": "20",
+"dt": "2024-02-04 10:01:45",
+"actcode": "7",
+"activity": "Condition and/or Circulate mud"
+},
+{
+"id": "29",
+"dt": "2024-02-05 18:53:47",
+"actcode": "7",
+"activity": "Condition and/or Circulate mud"
+},
+{
+"id": "38",
+"dt": "2024-02-06 09:41:03",
+"actcode": "7",
+"activity": "Condition and/or Circulate mud"
+},
+{
+"id": "69",
+"dt": "2024-02-10 02:56:35",
+"actcode": "7",
+"activity": "Condition and/or Circulate mud"
+},
+{
+"id": "71",
+"dt": "2024-02-10 03:43:46",
+"actcode": "7",
+"activity": "Condition and/or Circulate mud"
+},
+{
+"id": "84",
+"dt": "2024-02-11 13:57:10",
+"actcode": "7",
+"activity": "Condition and/or Circulate mud"
+},
+{
+"id": "87",
+"dt": "2024-02-11 16:04:15",
+"actcode": "7",
+"activity": "Condition and/or Circulate mud"
+},
+{
+"id": "92",
+"dt": "2024-02-12 16:24:59",
+"actcode": "7",
+"activity": "Condition and/or Circulate mud"
+},
+{
+"id": "104",
+"dt": "2024-02-14 17:40:41",
+"actcode": "7",
+"activity": "Condition and/or Circulate mud"
+},
+{
+"id": "108",
+"dt": "2024-02-14 23:56:01",
+"actcode": "7",
+"activity": "Condition and/or Circulate mud"
+},
+{
+"id": "132",
+"dt": "2024-02-16 05:32:37",
+"actcode": "7",
+"activity": "Condition and/or Circulate mud"
+},
+{
+"id": "179",
+"dt": "2024-02-19 05:52:47",
+"actcode": "7",
+"activity": "Condition and/or Circulate mud"
+},
+{
+"id": "182",
+"dt": "2024-02-19 08:58:38",
+"actcode": "7",
+"activity": "Condition and/or Circulate mud"
+},
+{
+"id": "184",
+"dt": "2024-02-19 12:21:38",
+"actcode": "7",
+"activity": "Condition and/or Circulate mud"
+},
+{
+"id": "188",
+"dt": "2024-02-20 16:13:58",
+"actcode": "7",
+"activity": "Condition and/or Circulate mud"
+},
+{
+"id": "2",
+"dt": "2024-02-02 16:06:49",
+"actcode": "8",
+"activity": "Tripping In"
+},
+{
+"id": "31",
+"dt": "2024-02-05 23:12:56",
+"actcode": "8",
+"activity": "Tripping In"
+},
+{
+"id": "41",
+"dt": "2024-02-06 11:58:18",
+"actcode": "8",
+"activity": "Tripping In"
+},
+{
+"id": "45",
+"dt": "2024-02-07 00:36:19",
+"actcode": "8",
+"activity": "Tripping In"
+},
+{
+"id": "48",
+"dt": "2024-02-07 08:08:20",
+"actcode": "8",
+"activity": "Tripping In"
+},
+{
+"id": "86",
+"dt": "2024-02-11 15:31:49",
+"actcode": "8",
+"activity": "Tripping In"
+},
+{
+"id": "91",
+"dt": "2024-02-12 16:03:48",
+"actcode": "8",
+"activity": "Tripping In"
+},
+{
+"id": "97",
+"dt": "2024-02-14 03:25:25",
+"actcode": "8",
+"activity": "Tripping In"
+},
+{
+"id": "21",
+"dt": "2024-02-04 10:29:42",
+"actcode": "9",
+"activity": "Tripping Out"
+},
+{
+"id": "30",
+"dt": "2024-02-05 20:55:35",
+"actcode": "9",
+"activity": "Tripping Out"
+},
+{
+"id": "39",
+"dt": "2024-02-06 10:13:11",
+"actcode": "9",
+"activity": "Tripping Out"
+},
+{
+"id": "88",
+"dt": "2024-02-11 17:00:53",
+"actcode": "9",
+"activity": "Tripping Out"
+},
+{
+"id": "94",
+"dt": "2024-02-12 21:57:24",
+"actcode": "9",
+"activity": "Tripping Out"
+},
+{
+"id": "183",
+"dt": "2024-02-19 11:08:32",
+"actcode": "9",
+"activity": "Tripping Out"
+},
+{
+"id": "185",
+"dt": "2024-02-19 13:06:27",
+"actcode": "9",
+"activity": "Tripping Out"
+},
+{
+"id": "195",
+"dt": "2024-02-22 12:40:05",
+"actcode": "9",
+"activity": "Tripping Out"
+},
+{
+"id": "198",
+"dt": "2024-02-22 13:51:40",
+"actcode": "10",
+"activity": "Lubricate Rig"
+},
+{
+"id": "90",
+"dt": "2024-02-12 02:12:01",
+"actcode": "15",
+"activity": "Run Casing"
+},
+{
+"id": "187",
+"dt": "2024-02-20 00:19:34",
+"actcode": "15",
+"activity": "Run Casing"
+},
+{
+"id": "23",
+"dt": "2024-02-04 12:45:12",
+"actcode": "16",
+"activity": "Cementing"
+},
+{
+"id": "42",
+"dt": "2024-02-06 15:41:54",
+"actcode": "16",
+"activity": "Cementing"
+},
+{
+"id": "93",
+"dt": "2024-02-12 18:04:06",
+"actcode": "16",
+"activity": "Cementing"
+},
+{
+"id": "189",
+"dt": "2024-02-20 22:17:36",
+"actcode": "16",
+"activity": "Cementing"
+},
+{
+"id": "191",
+"dt": "2024-02-21 13:27:16",
+"actcode": "16",
+"activity": "Cementing"
+},
+{
+"id": "205",
+"dt": "2025-02-04 00:30:00",
+"actcode": "16",
+"activity": "Cementing"
+},
+{
+"id": "24",
+"dt": "2024-02-04 20:00:51",
+"actcode": "19",
+"activity": "Wait On Cement"
+},
+{
+"id": "43",
+"dt": "2024-02-06 17:52:53",
+"actcode": "19",
+"activity": "Wait On Cement"
+},
+{
+"id": "47",
+"dt": "2024-02-07 04:13:27",
+"actcode": "19",
+"activity": "Wait On Cement"
+},
+{
+"id": "95",
+"dt": "2024-02-12 23:47:27",
+"actcode": "19",
+"activity": "Wait On Cement"
+},
+{
+"id": "190",
+"dt": "2024-02-21 13:03:47",
+"actcode": "19",
+"activity": "Wait On Cement"
+},
+{
+"id": "192",
+"dt": "2024-02-21 15:28:12",
+"actcode": "19",
+"activity": "Wait On Cement"
+},
+{
+"id": "27",
+"dt": "2024-02-05 08:02:56",
+"actcode": "20",
+"activity": "Drill Cement and/or Float Equipment"
+},
+{
+"id": "49",
+"dt": "2024-02-07 08:16:57",
+"actcode": "20",
+"activity": "Drill Cement and/or Float Equipment"
+},
+{
+"id": "98",
+"dt": "2024-02-14 08:20:33",
+"actcode": "20",
+"activity": "Drill Cement and/or Float Equipment"
+},
+{
+"id": "100",
+"dt": "2024-02-14 13:18:13",
+"actcode": "20",
+"activity": "Drill Cement and/or Float Equipment"
+},
+{
+"id": "102",
+"dt": "2024-02-14 15:29:26",
+"actcode": "20",
+"activity": "Drill Cement and/or Float Equipment"
+},
+{
+"id": "96",
+"dt": "2024-02-13 01:11:12",
+"actcode": "21",
+"activity": "Nipple Up /Nipple Down BOP Stack"
+},
+{
+"id": "193",
+"dt": "2024-02-21 21:01:38",
+"actcode": "21",
+"activity": "Nipple Up /Nipple Down BOP Stack"
+},
+{
+"id": "196",
+"dt": "2024-02-22 12:48:05",
+"actcode": "21",
+"activity": "Nipple Up /Nipple Down BOP Stack"
+},
+{
+"id": "201",
+"dt": "2024-02-23 22:27:18",
+"actcode": "21",
+"activity": "Nipple Up /Nipple Down BOP Stack"
+},
+{
+"id": "28",
+"dt": "2024-02-05 15:31:29",
+"actcode": "27",
+"activity": "Stuck Pipe"
+},
+{
+"id": "44",
+"dt": "2024-02-06 20:37:00",
+"actcode": "27",
+"activity": "Stuck Pipe"
+},
+{
+"id": "199",
+"dt": "2024-02-22 13:51:43",
+"actcode": "30",
+"activity": "Flow Check"
+},
+{
+"id": "99",
+"dt": "2024-02-14 12:22:15",
+"actcode": "31",
+"activity": "Pressure Integrity Test"
+},
+{
+"id": "101",
+"dt": "2024-02-14 15:07:57",
+"actcode": "31",
+"activity": "Pressure Integrity Test"
+},
+{
+"id": "17",
+"dt": "2024-02-04 00:07:18",
+"actcode": "33",
+"activity": "Short Trip In"
+},
+{
+"id": "73",
+"dt": "2024-02-10 05:54:09",
+"actcode": "33",
+"activity": "Short Trip In"
+},
+{
+"id": "136",
+"dt": "2024-02-16 11:43:53",
+"actcode": "33",
+"activity": "Short Trip In"
+},
+{
+"id": "165",
+"dt": "2024-02-18 06:40:38",
+"actcode": "33",
+"activity": "Short Trip In"
+},
+{
+"id": "181",
+"dt": "2024-02-19 07:54:36",
+"actcode": "33",
+"activity": "Short Trip In"
+},
+{
+"id": "16",
+"dt": "2024-02-03 19:37:31",
+"actcode": "34",
+"activity": "Short Trip Out"
+},
+{
+"id": "70",
+"dt": "2024-02-10 03:36:09",
+"actcode": "34",
+"activity": "Short Trip Out"
+},
+{
+"id": "72",
+"dt": "2024-02-10 03:52:40",
+"actcode": "34",
+"activity": "Short Trip Out"
+},
+{
+"id": "85",
+"dt": "2024-02-11 14:56:14",
+"actcode": "34",
+"activity": "Short Trip Out"
+},
+{
+"id": "135",
+"dt": "2024-02-16 09:54:59",
+"actcode": "34",
+"activity": "Short Trip Out"
+},
+{
+"id": "164",
+"dt": "2024-02-18 02:31:55",
+"actcode": "34",
+"activity": "Short Trip Out"
+},
+{
+"id": "180",
+"dt": "2024-02-19 06:59:11",
+"actcode": "34",
+"activity": "Short Trip Out"
+}
+]

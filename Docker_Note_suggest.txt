@@ -1,0 +1,142 @@
+RTDC v3 (Streamlit) and FastAPI - suggested build and run
+=========================================================
+Files: Dockerfile-PDU3.1_suggest, Dockerfile-FastAPI_suggest, requirements_PDU3_suggest.txt
+The old files (Docker_Note.txt, Dockerfile-PDU3.1, Dockerfile-FastAPI) are not changed.
+Run everything on the server. Add sudo if docker needs it.
+
+APP=/home/admin/streamlit/MIH-Dashboard-Project
+cd $APP
+
+
+[1] HTTPS certificate: do this first, it needs no new image
+-----------------------------------------------------------
+Port 8086 sends a certificate that expired on 19 March 2025. The website on port 443 has a valid
+one (until 6 March 2027). SSL/ holds an old copy, and Streamlit reads it only when it starts.
+
+# a. Where is the certificate of the website?
+sudo grep -rhiE '^\s*SSLCertificate(Key|Chain)?File' /etc/apache2 /etc/httpd 2>/dev/null | sort -u
+
+# b. Expected: /etc/letsencrypt/live/pdumitradome.id/. If not, change LIVE here and the two
+#    -e STREAMLIT_SERVER_SSL_... lines and the -v /etc/letsencrypt line below.
+LIVE=/etc/letsencrypt/live/pdumitradome.id
+sudo openssl x509 -noout -enddate -in $LIVE/fullchain.pem
+
+# c. Quick repair of the container that runs now
+sudo cp -p SSL/ssl.pdumitradome.id.pem SSL/ssl.pdumitradome.id.pem.old
+sudo cp -p SSL/ssl.pdumitradome.id.key SSL/ssl.pdumitradome.id.key.old
+sudo cp -L $LIVE/fullchain.pem SSL/ssl.pdumitradome.id.pem
+sudo cp -L $LIVE/privkey.pem   SSL/ssl.pdumitradome.id.key
+docker restart streamlit-server-v3.3
+
+# d. Check: notAfter must be in 2027
+echo | openssl s_client -connect pdumitradome.id:8086 -servername pdumitradome.id 2>/dev/null | openssl x509 -noout -enddate
+
+
+[2] Is the way through the server itself faster?
+------------------------------------------------
+The containers call http://pdumitradome.id. The FastAPI log shows these calls coming from the
+public address of the server, so they use the slow public line. Compare:
+
+URL=https://pdumitradome.id/assets/css/ace.css
+docker exec streamlit-server-v3.3 curl -s -o /dev/null -w 'public:   %{http_code}  %{speed_download} B/s\n' $URL
+docker exec streamlit-server-v3.3 curl -s -o /dev/null -w 'internal: %{http_code}  %{speed_download} B/s\n' --resolve pdumitradome.id:443:172.17.0.1 $URL
+
+# DOME and the FastAPI must answer there too (both 200)
+docker exec streamlit-server-v3.3 curl -s -m 10 -o /dev/null -w 'DOME:     %{http_code}\n' -H 'Host: pdumitradome.id' http://172.17.0.1/dome_api/
+docker exec streamlit-server-v3.3 curl -s -m 10 -o /dev/null -w 'FastAPI:  %{http_code}\n' http://172.17.0.1:8090/docs
+
+If one of them does not answer 200, leave out the --add-host line in every docker run below.
+(172.17.0.1 is the server as seen from a container: ip -4 addr show docker0)
+
+
+[3] Does the new base image run on this Docker?
+-----------------------------------------------
+df -h /          # the disk was 91% full on 18 December; keep at least 5 GB free for the build
+docker run --rm python:3.10-slim-bullseye python -c "import threading as t; x=t.Thread(target=print,args=('threads ok',)); x.start(); x.join()"
+
+
+[4] Build
+---------
+# tar sends only these files. "docker build ." sends the whole project: data, logs and the SSL key.
+tar -c Dockerfile-FastAPI_suggest requirements_PDU3.txt requirements_PDU3_suggest.txt | docker build -f Dockerfile-FastAPI_suggest -t pdu-fastapi:1.6 -
+tar -c Dockerfile-PDU3.1_suggest requirements_PDU3.txt requirements_PDU3_suggest.txt | docker build -f Dockerfile-PDU3.1_suggest -t streamlit-server-v3:1.4 -
+
+
+[5] Run the FastAPI
+-------------------
+The sync runs at :00, :15, :30 and :45, so start at about 5 minutes after one of these.
+
+docker stop -t 120 pdu-fastapi
+docker rename pdu-fastapi pdu-fastapi-old
+docker update --restart=no pdu-fastapi-old
+
+docker run -d --name pdu-fastapi \
+    --restart unless-stopped --stop-timeout 120 \
+    --memory 2g --memory-swap 2g \
+    --log-opt max-size=50m --log-opt max-file=5 \
+    --add-host pdumitradome.id:172.17.0.1 \
+    -p 8090:8090 \
+    -v $APP/Streamlit_App_v3:/streamlit-app \
+    pdu-fastapi:1.6
+
+
+[6] Run Streamlit v3
+--------------------
+docker stop streamlit-server-v3.3
+docker rename streamlit-server-v3.3 streamlit-server-v3.3-old
+docker update --restart=no streamlit-server-v3.3-old
+
+docker run -d --name streamlit-server-v3.3 \
+    --restart unless-stopped \
+    --memory 3g --memory-swap 3g \
+    --log-opt max-size=50m --log-opt max-file=5 \
+    --add-host pdumitradome.id:172.17.0.1 \
+    -p 8086:8086 \
+    -v $APP:/streamlit-app \
+    -v $APP/Streamlit_App_v3/Config:/root/.streamlit:ro \
+    -v /etc/letsencrypt:/etc/letsencrypt:ro \
+    -e STREAMLIT_SERVER_SSL_CERT_FILE=/etc/letsencrypt/live/pdumitradome.id/fullchain.pem \
+    -e STREAMLIT_SERVER_SSL_KEY_FILE=/etc/letsencrypt/live/pdumitradome.id/privkey.pem \
+    streamlit-server-v3:1.4
+
+The names stay the same: scheduled restarts on the server may use them.
+
+
+[7] Check, and go back if needed
+--------------------------------
+docker ps                                  # "healthy" after about a minute
+docker logs --tail 50 pdu-fastapi
+docker logs --tail 50 streamlit-server-v3.3
+
+# back to the old container (the same for pdu-fastapi)
+docker rm -f streamlit-server-v3.3
+docker rename streamlit-server-v3.3-old streamlit-server-v3.3
+docker start streamlit-server-v3.3
+
+
+[8] From now on
+---------------
+- After an upload of new code, restart the container. Files are not watched any more:
+    docker restart -t 120 pdu-fastapi
+    docker restart streamlit-server-v3.3
+- After a renewal of the certificate (about every 60 days) Streamlit must restart. With certbot:
+    printf '#!/bin/sh\ndocker restart streamlit-server-v3.3\n' | sudo tee /etc/letsencrypt/renewal-hooks/deploy/rtdc.sh
+    sudo chmod +x /etc/letsencrypt/renewal-hooks/deploy/rtdc.sh
+
+
+What was wrong, and what changes
+--------------------------------
+Old                                        Effect                                        Suggested
+Expired certificate in SSL/                warning page; the browser keeps no files,     the live certificate of the
+                                           so each visit downloads the app again         website, read-only
+Calls go out through the public address    sensor data and users share one slow line     --add-host
+WebSocket without compression              a 24 hour log sends about 2.5 MB              on: about 0.3 MB (measured on v5)
+uvicorn --reload                           looks through all files all the time; after   no --reload, with a restart policy
+                                           out-of-memory "up" but not answering
+No restart policy                          stays down after a crash or server restart    unless-stopped
+Time zone UTC (Streamlit)                  "today" is yesterday until 07:00 WIB          TZ=Asia/Jakarta
+python:3.10-buster                         its package server is gone: a new build       3.10-slim-bullseye, no apt-get
+                                           stops at apt-get
+172 packages, also vtk and geopandas       large image, slow build                       16 packages, same versions
+setup.sh in the image                      writes a config without a port number; only   left out
+                                           the mounted Config/ hides it

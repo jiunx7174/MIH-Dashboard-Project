@@ -1,0 +1,13 @@
+# PDU RTDC Streamlit_App_v4 - library yang dipakai langsung oleh aplikasi.
+# Python 3.12 ke atas (NumPy 2.5 tidak mendukung versi di bawahnya).
+# Pasang dengan:  pip install -r requirements.txt
+streamlit==1.68.0
+plotly==7.2.0
+pandas==3.1.2
+numpy==2.5.5
+pyarrow==26.0.1
+matplotlib==3.11.2
+requests==2.34.2
+psutil==7.2.2
+streamlit-ext==0.1.19
+streamlit-lottie==0.0.5

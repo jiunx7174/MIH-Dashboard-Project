@@ -1,0 +1,23 @@
+# RTDC - FastAPI (used by v3 and v5). Commands and reasons: Docker_Note_suggest.txt
+FROM python:3.10-slim-bullseye
+
+# The time zone stays UTC, as now: memlog.jsonl and its report expect it.
+ENV PYTHONUNBUFFERED=1 \
+    MALLOC_ARENA_MAX=2
+
+WORKDIR /streamlit-app
+
+COPY requirements_PDU3.txt requirements_PDU3_suggest.txt /tmp/
+RUN pip install --no-cache-dir --only-binary=:all: \
+        -r /tmp/requirements_PDU3_suggest.txt -c /tmp/requirements_PDU3.txt
+
+EXPOSE 8090
+
+# /memlog/status only reads, and it is not written to the application log
+HEALTHCHECK --interval=60s --timeout=20s --start-period=60s --retries=3 \
+    CMD ["python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8090/memlog/status', timeout=18)"]
+
+# No --reload: it looks through all files of the folder (also the data cache) several times
+# a second, and when the worker runs out of memory the container stays "up" without answering.
+# Keep one worker: it remembers in its own memory which syncs are running.
+CMD ["uvicorn", "API.main_API:app", "--host", "0.0.0.0", "--port", "8090"]

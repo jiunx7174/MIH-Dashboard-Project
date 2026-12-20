@@ -1,0 +1,15 @@
+# Lingkungan Python lokal, buat ulang dengan requirements.txt
+.venv/
+__pycache__/
+*.pyc
+
+# Dibuat saat aplikasi berjalan
+Logs/
+Data/RealtimeCache/
+Data/SaveRecovery/
+Data/wid_*/
+*.log
+
+# Konfigurasi lokal (server memakai Config/config.toml)
+.streamlit/
+.claude/
