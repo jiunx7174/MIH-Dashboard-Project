@@ -18,8 +18,7 @@ from Page import Welcome, PageNotFound
 from importlib import reload
 import streamlit_ext as ste
 def showUserInfo(UserAuthDict, container):
-    container.markdown("# RTDC App :orange-badge[BETA v4]")
-    container.caption("Trial version. Data saved here goes to the same database as the main application.")
+    container.markdown("# RTDC App :gray-badge[v4.1]")
 
     user_info = f"""
     {UserAuthDict["user_name"]} ({UserAuthDict["user_id"]})\n
@@ -83,7 +82,7 @@ def _session_hash():
 _RUN_T0 = time.time()
 AppLog.reset_context(run_id=AppLog.new_id(), session=_session_hash(), page=st.session_state['AppName'])
 st.set_page_config(
-    page_title="RTDC App v4 (BETA)",
+    page_title="RTDC App v4.1",
     # initial_sidebar_state=st.session_state.sidebar_state, 
     page_icon=None, layout="wide",)
 

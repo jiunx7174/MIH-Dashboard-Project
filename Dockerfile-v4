@@ -1,6 +1,6 @@
 # RTDC v4 - Streamlit. Commands: Docker_Note_v4.txt
 # Build with the folder Streamlit_App_v4 as context:
-#   docker build -f Dockerfile-v4 -t rtdc-v4:4.0 Streamlit_App_v4
+#   docker build -f Dockerfile-v4 -t streamlit-server-v4:4.1 Streamlit_App_v4
 #
 # bullseye: newer images (bookworm, trixie) can fail with "can't start new thread" on an old Docker.
 FROM python:3.13-slim-bullseye
@@ -31,6 +31,10 @@ COPY Config/config.toml /root/.streamlit/config.toml
 RUN python -c "import json; p='app_config.json'; d=json.load(open(p)); d['url_pdu_fastapi']=d['url_pdu_fastapi_server']; json.dump(d, open(p,'w'), indent=4)" \
  && mkdir -p Data/RealtimeCache Data/SaveRecovery Logs
 
+# Streamlit sends its JavaScript and CSS files uncompressed, about 10 MB on a first visit. Compress
+# them once here; serve.py sends the small copies (3 MB)
+RUN python PDU_Func/StaticGzip.py
+
 ARG GIT_COMMIT=
 ENV PDU_GIT_COMMIT=$GIT_COMMIT
 
@@ -39,4 +43,4 @@ EXPOSE 8086
 HEALTHCHECK --interval=60s --timeout=10s --start-period=60s --retries=3 \
     CMD ["python", "-c", "import ssl,urllib.request as u; u.urlopen('https://127.0.0.1:8086/_stcore/health', timeout=8, context=ssl._create_unverified_context())"]
 
-CMD ["streamlit", "run", "Main.py"]
+CMD ["streamlit", "run", "serve.py"]
