@@ -1,0 +1,19 @@
+# What v3 (Streamlit) and the FastAPI import. Install together with the full list, which
+# keeps the versions of all other packages the same as now:
+#   pip install -r requirements_PDU3_suggest.txt -c requirements_PDU3.txt
+streamlit==1.49.1
+fastapi==0.109.2
+uvicorn==0.27.1
+starlette==0.36.3
+pydantic==2.5.3
+pandas==2.1.4
+numpy==1.23.5
+pyarrow==14.0.2
+plotly==5.18.0
+matplotlib==3.8.2
+requests==2.31.0
+psutil==5.9.7
+pygwalker==0.3.19
+stqdm==0.0.5
+streamlit-ext==0.1.19
+streamlit-lottie==0.0.5

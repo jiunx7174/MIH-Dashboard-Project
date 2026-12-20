@@ -1,0 +1,108 @@
+RTDC v5 (Streamlit) - build and run
+===================================
+Files: Dockerfile-v5, Streamlit_App_v5/.dockerignore
+v5 runs next to v3: v3 on port 8086, v5 on port 8088. Both use the same FastAPI (pdu-fastapi, 8090).
+Run everything on the server. Add sudo if docker needs it.
+
+APP=/home/admin/streamlit/MIH-Dashboard-Project
+cd $APP
+
+
+[1] Before the first start
+--------------------------
+- Docker_Note_suggest.txt [1] a and b: where the valid certificate is.
+- Docker_Note_suggest.txt [2]: if the internal address does not answer, leave out --add-host below.
+- Upload Streamlit_App_v3 too and restart the FastAPI (docker restart -t 120 pdu-fastapi). It must have
+  PDU_Func/WellLock.py: without it a sync and a save in v5 can change the same well at the same time.
+  Do not overwrite Streamlit_App_v3/app_config.json on the server.
+- Open port 8088 in the firewall of the server and in the security group of the cloud provider.
+- Does the new base image run on this Docker?
+    docker run --rm python:3.13-slim-bullseye python -c "import threading as t; x=t.Thread(target=print,args=('threads ok',)); x.start(); x.join()"
+
+
+[2] Build
+---------
+docker build -f Dockerfile-v5 -t rtdc-v5:5.5.0 --build-arg GIT_COMMIT=$(git rev-parse --short HEAD) Streamlit_App_v5
+
+The last word is the build folder: Streamlit_App_v5, not a dot. Use the number of VERSION in
+Streamlit_App_v5/pdu_ui.py as the tag.
+
+
+[3] Run
+-------
+mkdir -p $APP/Streamlit_App_v5/Data/RealtimeCache $APP/Streamlit_App_v5/Data/SaveRecovery \
+         $APP/Streamlit_App_v5/Data/Reports $APP/Streamlit_App_v5/Logs $APP/Streamlit_App_v3/Data/WellLock
+
+docker run -d --name streamlit-server-v5 \
+    --restart unless-stopped \
+    --memory 3g --memory-swap 3g \
+    --log-opt max-size=50m --log-opt max-file=5 \
+    --add-host pdumitradome.id:172.17.0.1 \
+    -p 8088:8086 \
+    -v $APP/Streamlit_App_v5/Data/RealtimeCache:/streamlit-app/Streamlit_App_v5/Data/RealtimeCache \
+    -v $APP/Streamlit_App_v5/Data/SaveRecovery:/streamlit-app/Streamlit_App_v5/Data/SaveRecovery \
+    -v $APP/Streamlit_App_v5/Data/Reports:/streamlit-app/Streamlit_App_v5/Data/Reports \
+    -v $APP/Streamlit_App_v5/Logs:/streamlit-app/Streamlit_App_v5/Logs \
+    -v $APP/Streamlit_App_v3/Data/WellLock:/shared/WellLock \
+    -v /etc/letsencrypt:/etc/letsencrypt:ro \
+    -e STREAMLIT_SERVER_SSL_CERT_FILE=/etc/letsencrypt/live/pdumitradome.id/fullchain.pem \
+    -e STREAMLIT_SERVER_SSL_KEY_FILE=/etc/letsencrypt/live/pdumitradome.id/privkey.pem \
+    rtdc-v5:5.5.0
+
+Open it with the usual link from DOME, with 8088 instead of 8086.
+
+
+[4] Folders that v5 needs
+-------------------------
+Folder on the server                     Why                                              If it is missing
+Streamlit_App_v3/Data/WellLock           shared with the FastAPI: one save or sync        sync and save can overwrite
+                                         per well at a time                               each other
+Streamlit_App_v5/Data/SaveRecovery       rows of a save that stopped halfway              lost with the container
+Streamlit_App_v5/Data/Reports            saved reports (PDF); make a backup of it         lost with the container
+Streamlit_App_v5/Data/RealtimeCache      sensor data that was downloaded before           slower: downloaded again
+Streamlit_App_v5/Logs                    application log                                  lost with the container
+/etc/letsencrypt                         certificate for HTTPS                            the app does not start
+
+In the image already: code, Config/, assets/, static/ (font), Data/lottie-files/, app_config.json.
+Nothing else of Streamlit_App_v3 is used. Section params and overrides come from the FastAPI.
+Do not share the RealtimeCache of v3: v5 writes the files with newer versions of pandas and pyarrow.
+
+
+[5] Check
+---------
+docker ps                                  # "healthy" after about a minute
+docker logs --tail 50 streamlit-server-v5
+echo | openssl s_client -connect pdumitradome.id:8088 -servername pdumitradome.id 2>/dev/null | openssl x509 -noout -enddate
+
+# the address of the FastAPI: url_pdu_fastapi must not be localhost
+docker exec streamlit-server-v5 cat app_config.json
+
+# the lock folder is the same one: both lines must show the same first number
+docker exec pdu-fastapi ls -di /streamlit-app/Data/WellLock
+docker exec streamlit-server-v5 ls -di /shared/WellLock
+
+
+[6] New release
+---------------
+The code is in the image, so a restart alone does not show new code. Upload, build with the new
+number, then, when nobody is saving:
+    docker rm -f streamlit-server-v5
+    (the docker run of [3] with the new tag)
+To go back, do the same with the old tag. The data stays in the folders of [4].
+
+Log files for support: APP_DIR=$APP/Streamlit_App_v5 bash Streamlit_App_v3/Tools/collect_logs.sh
+
+
+[7] Renewal of the certificate
+------------------------------
+Streamlit reads the certificate only when it starts. With certbot, put both containers in its hook:
+    printf '#!/bin/sh\ndocker restart streamlit-server-v3.3 streamlit-server-v5\n' | sudo tee /etc/letsencrypt/renewal-hooks/deploy/rtdc.sh
+    sudo chmod +x /etc/letsencrypt/renewal-hooks/deploy/rtdc.sh
+
+
+[8] v5 replaces v3 on port 8086
+-------------------------------
+    docker update --restart=no streamlit-server-v3.3 && docker stop streamlit-server-v3.3
+    docker rm -f streamlit-server-v5
+    (the docker run of [3] with -p 8086:8086)
+Keep pdu-fastapi and the folder Streamlit_App_v3: the FastAPI runs from it.
