@@ -14,7 +14,7 @@ from PDU_Func import AppLog
 # gets its own run_id, which is also the error code shown to the user.
 AppLog.setup("streamlit")
 from PDU_Func import Authentification, IO_Data
-from Page import ActivityMapping, ActivityOverride, ActivityVisualization
+from Page import ActivityMapping, ActivityVisualization
 from Page.SubPage import WellData
 from Page import Welcome, PageNotFound
 import pdu_ui as ui
@@ -43,9 +43,9 @@ def changeCompWell():
         'StrtTimeRT',
         'EndDateRT',
         'EndTimeRT',
-        # widgets of the Activity mapping / override pages that belong to the old well
+        # widgets of the Activity mapping page that belong to the old well
         'IsFormSubmit',         # the dates of the new well count after Apply range
-        'RangeStart', 'RangeEnd', 'OverrideRangeD0', 'OverrideRangeT0', 'OverrideRangeD1', 'OverrideRangeT1',
+        'RangeStart', 'RangeEnd',
         ]
     for i in list_del:
         if i in st.session_state:
@@ -75,7 +75,7 @@ def setPage(AppName):
 
 
 def refreshData():
-    """Read everything again. Drafts on the Activity override page are kept."""
+    """Read everything again. Overrides that are not applied yet are kept."""
     WellData.clear()
     Welcome.refresh()
     for key in ('SectionParamsTable_DataEditor', 'SectionParamsTable_df', 'OverrideActivityTable_df'):
@@ -95,7 +95,7 @@ def _session_hash():
 
 _RUN_T0 = time.time()
 AppLog.reset_context(run_id=AppLog.new_id(), session=_session_hash(), page=st.session_state['AppName'])
-ui.setup_page("RTDC App v5 (BETA)")
+ui.setup_page(f"RTDC v{ui.VERSION}")
 
 query_params = st.query_params
 UserAuthDict = IO_Data.call_or_stop("Verifying the login with DOME", Authentification.getUserID, query_params)
@@ -111,6 +111,8 @@ if UserAuthDict['verification'] != 'verified':
     # st.stop()
     PageNotFound.App()
 
+with st.sidebar:
+    ui.app_name("RTDC", "Trial version", beta=True)
 MenuContainer = st.sidebar.container(key="pdu_menu")       # the look of the menu is in pdu_ui
 SelCompWellContainer = st.sidebar.container()
 UserInfoContainer = st.sidebar.container()
@@ -137,14 +139,13 @@ with SelCompWellContainer:
 with UserInfoContainer:
     User = UserAuthDict['data']
     ui.account(f"{User['user_name']} ({User['user_id']})", User['user_email'], User['user_company_name'])
-    st.caption(":orange-badge[BETA v5] Trial version. Data saved here goes to the same database as the main application.")
 
 if SelectWell is None:          # every other page needs a well
     setPage('Home')
 
 with MenuContainer:
     for name, label, icon in (('Home', 'Home', 'home'), ('Activity Mapping', 'Activity mapping', 'view_timeline'),
-                              ('Activity Override', 'Activity override', 'edit_note'), ('Dashboard', 'Dashboard', 'monitoring')):
+                              ('Dashboard', 'Dashboard', 'monitoring')):
         st.button(label, width='stretch', key=name, icon=f":material/{icon}:", on_click=setPage, args=(name,),
                   disabled=name != 'Home' and SelectWell in (None, '-'),
                   type='primary' if st.session_state['AppName'] == name else 'secondary')
@@ -152,7 +153,6 @@ with MenuContainer:
 AppDict = {
     'Home': lambda: Welcome.App(openWell),
     'Activity Mapping': ActivityMapping.App,
-    'Activity Override': ActivityOverride.App,
     'Dashboard': ActivityVisualization.App,
 }
 AppLog.bind(page=st.session_state['AppName'], company=SelectComp, well=SelectWell)

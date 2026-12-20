@@ -1,4 +1,4 @@
-"""Date range and sensor data shared by the Activity mapping and Activity override pages."""
+"""Date range and sensor data of the Activity mapping page."""
 from datetime import datetime, timedelta
 
 import streamlit as st

@@ -3,8 +3,9 @@
 Use in an existing app:
 
     import pdu_ui as ui
-    ui.setup_page("RTDC App")                 # once, replaces st.set_page_config
+    ui.setup_page(f"RTDC v{ui.VERSION}")      # once, replaces st.set_page_config
     with st.sidebar:
+        ui.app_name("RTDC", "Trial version", beta=True)      # below the logo
         with st.container(key="pdu_menu"):    # wrap the existing menu buttons
             ...
     ui.header("Activity mapping", {"Rig": rig, "Well": well})
@@ -25,6 +26,7 @@ import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
 
+VERSION = "5.4.1"           # raise it with every release and describe the release in CHANGELOG.md
 ASSETS = Path(__file__).parent / "assets"
 BRAND = "#EF5A2A"
 _DARK = dict(panel="#1B2227", track="#222B31", head="#2E3A42", line="#323E46", grid="#29333A", text="#E9EDEF", muted="#9FACB4", curve="#8CC8DC", phase1="#5C93A7", phase2="#477A8D", phase3="#A9D5E3", slide="#F7B299",
@@ -70,13 +72,18 @@ def _symbol_svg(live: bool = False) -> str:
 _CSS = f"""<style>
 :root {{ --pdu: {BRAND}; --pdu-line: color-mix(in srgb, currentColor 17%, transparent); }}
 [data-testid="stHeader"] {{ background: transparent; }}
-[data-testid="stMainBlockContainer"] {{ padding-left: 2.2rem; padding-right: 2.2rem; max-width: 120rem; }}
+[data-testid="stMainBlockContainer"] {{ padding: 3.4rem 2.2rem 3rem; max-width: 120rem; }}
 
 .st-key-pdu_theme {{ display: none; }}
 
 /* Logo */
 [data-testid="stSidebarHeader"] {{ height: auto; padding: 1.4rem 1.2rem .6rem; align-items: flex-start; }}
 [data-testid="stSidebarHeader"] img {{ height: 5.6rem; max-width: none; margin: 0; }}
+/* the name of the app starts at the left edge of the letters in the logo */
+.pdu-app {{ display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .6rem; padding: 0 0 .4rem 1rem; line-height: 1.3; }}
+.pdu-app b {{ font-size: 1.25rem; font-weight: 600; letter-spacing: .06em; }}
+.pdu-app span {{ font-size: .8rem; font-weight: 600; padding: .1rem .45rem; border-radius: 4px; background: color-mix(in srgb, var(--pdu) 16%, transparent); }}
+.pdu-app small {{ flex-basis: 100%; font-size: .82rem; color: color-mix(in srgb, currentColor 68%, transparent); }}
 
 /* The built-in menu (st.navigation) and the old menu buttons (pdu_menu container) share one marker:
    a pointed end like the rays in the logo. */
@@ -117,9 +124,24 @@ _CSS = f"""<style>
 [class*="st-key-columns_"] [data-testid="stElementToolbar"] {{
   opacity: 1; top: -2.6rem; z-index: 2; }}
 
-/* Activity mapping: below the width of 9 columns of 100 px the two panels are stacked, each over the whole width */
+/* Activity mapping: on narrow screens the two panels are stacked, each over the whole width */
 .st-key-mapping_grid {{ container-type: inline-size; }}
 @container (max-width: 1030px) {{ .st-key-mapping_grid [data-testid="stGridCell"] {{ grid-column: 1 / -1; }} }}
+/* Both panels have the same height, higher when there is a log to read. They do not move when the page scrolls. */
+.st-key-panel_chart, .st-key-panel_tabs {{ flex: none !important; height: clamp(24rem, 100vh - 30.5rem, 40rem) !important; }}
+.st-key-mapping_grid:has(.st-key-ovr_log) :is(.st-key-panel_chart, .st-key-panel_tabs) {{ height: clamp(42rem, 150vh - 46rem, 60rem) !important; }}
+/* the fields of the Override tab scroll when they do not fit, its buttons stay in view */
+[data-testid="stLayoutWrapper"]:has(> .st-key-ovr_form) {{ flex: 0 1 auto; min-height: 0; }}
+.st-key-ovr_form {{ overflow-y: auto; min-height: 0; }}
+/* smaller letters in the tables beside the log, so all columns fit. The text is drawn on a canvas, so font-size has no effect. */
+.st-key-map_panel [data-testid="stDataFrame"] {{ zoom: .83; }}
+/* Streamlit measures the box around the table to size it, so that box is wider by the same factor */
+.st-key-map_panel [data-testid="stElementContainer"]:has([data-testid="stDataFrame"]) {{ width: calc(100% / .83) !important; max-width: none; }}
+.st-key-map_panel [role="tabpanel"] {{ overflow-x: hidden; }}
+/* Edit rig activity: the toolbar of the table would cover the Update button above it */
+.st-key-RigEditAction ~ div [data-testid="stElementToolbar"] {{ display: none; }}
+/* the toolbar of these tables is beside the names of the tabs */
+.st-key-map_table [class*="st-key-columns_"] [data-testid="stElementToolbar"] {{ top: -3.5rem; }}
 
 /* Welcome page: one row per well. The button is invisible and covers the whole row. */
 .st-key-wells {{ container-type: inline-size; background: light-dark(#FFFFFF, #1B2227); border: 1px solid var(--pdu-line); border-radius: 6px; overflow: hidden; }}
@@ -187,11 +209,13 @@ def panel(name: str, **kw):
     return st.container(key=f"panel_{name}", **kw)
 
 
-def table_with_columns(name: str, text: str = ""):
+def table_with_columns(name: str, text: str | None = ""):
     """Put one st.dataframe or st.data_editor in this container. The user can show or hide its columns in the
-    browser, without a rerun; column_order of the table tells which ones are visible at first."""
+    browser, without a rerun; column_order of the table tells which ones are visible at first. text None: no line above
+    the table."""
     box = st.container(key=f"columns_{name}", gap="small")
-    box.caption(f"{text} Show or hide columns with :material/visibility: on the right.".strip())
+    if text is not None:
+        box.caption(f"{text} Show or hide columns with :material/visibility: on the right.".strip())
     return box
 
 
@@ -200,6 +224,12 @@ def header(title: str, info: dict[str, str] | None = None, status: str = "", not
     right = (f'<div class="pdu-status"><span class="pdu-symbol{" live" if live else ""}"></span><span>{escape(status)}'
              f"<small>{escape(note)}</small></span></div>") if status else ""
     st.html(f'<div class="pdu-header"><h1>{escape(title)}</h1><dl>{items}</dl>{right}</div>')
+
+
+def app_name(name: str, note: str = "", beta: bool = False) -> None:
+    """The name and version of the app, for the top of the sidebar, below the logo."""
+    st.html(f'<div class="pdu-app"><b>{escape(name)}</b><span>{"BETA " if beta else ""}v{VERSION}</span>'
+            f'<small>{escape(note)}</small></div>')
 
 
 def account(name: str, email: str, company: str) -> None:
@@ -342,8 +372,7 @@ def _block_track(fig: go.Figure, df: pd.DataFrame, name: str, col: int, time: st
 
 
 def log_tracks(df: pd.DataFrame, tracks: list[list[dict]], blocks=("Activity", "SubActivity"), time: str = "dt",
-               activity: str = "Activity", threshold: str = "In-Slip Threshold", height: int = 600,
-               inside: bool = False) -> go.Figure:
+               activity: str = "Activity", threshold: str = "In-Slip Threshold", height: int = 600) -> go.Figure:
     """Category tracks and log curves side by side, with time running downwards. The background of a track runs
     from the min to the max of its logs. BLOCK_WIDTH: the category tracks are narrower than a log track.
 
@@ -351,8 +380,6 @@ def log_tracks(df: pd.DataFrame, tracks: list[list[dict]], blocks=("Activity", "
             is drawn on its own min to max scale; a min larger than the max reverses the scale. The "hklda" column
             also gets the in-slip threshold line.
     blocks: category columns, one track each, on the left. An empty text in a column is a gap in its track.
-    inside: the names of the tracks lie on top of the tracks, so these use the whole height. The first hours start
-            below the names; after zooming or dragging the logs go behind them.
     """
     w = colors()
     n = len(blocks)
@@ -380,11 +407,9 @@ def log_tracks(df: pd.DataFrame, tracks: list[list[dict]], blocks=("Activity", "
         fig.update_xaxes(range=[-0.5, 0.5], row=1, col=c)
     first, last = df[time].iloc[0], df[time].iloc[-1]
     one_day = first.date() == last.date()
-    head = _track_heads(fig, tracks, blocks, inside)
-    top, bottom = (4 if inside else head + 4), 8
-    if inside:          # the first sample is just below the names
-        first -= (last - first) * (head / (height - top - bottom - head))
-    fig.update_yaxes(type="date", range=[last, first], tickformat="%H:%M" if one_day else "%H:%M\n%d %b", nticks=14, showline=False)
+    head = _track_heads(fig, tracks, blocks)
+    top, bottom = head + 4, 8
+    fig.update_yaxes(type="date", range=[last, first], tickformat="%H:%M" if one_day else "%H:%M\n%d %b", nticks=24, showline=False)
     # a name that does not fit in its block is left out; it is always in the hover label
     # paper_bgcolor: Plotly draws the edge of the hover line in this color
     fig.update_layout(height=height, showlegend=False, barmode="overlay", bargap=0, paper_bgcolor=w["panel"],
@@ -398,26 +423,24 @@ def _short_num(x: float) -> str:
     return f"{x / 1000:g}k" if abs(x) >= 1000 else fmt_num(x)
 
 
-def _track_heads(fig: go.Figure, tracks, blocks, inside: bool) -> int:
+def _track_heads(fig: go.Figure, tracks, blocks) -> int:
     """The background and the head of each track: its name, or one line for each log with the min at the left edge and
-    the max at the right edge. Heads are opaque. inside: on top of the track, otherwise above it. Returns the height
-    of a head in pixels."""
+    the max at the right edge. A head lies above its track, so it never hides samples. Returns its height in pixels."""
     w = colors()
     line = 15
     rows = max([len(curve) for curve in tracks] + [2])
     upright = [name for name in blocks if BLOCK_WIDTH[name] < 0.4]          # too narrow for a name on one line
     height = max(rows * line + 6, 62 if upright else 0)
-    up = 0 if inside else height
     for i in range(1, len(blocks) + len(tracks) + 1):
         x = f"x{'' if i == 1 else i} domain"
         fig.add_shape(type="rect", xref=x, yref="paper", x0=0, x1=1, y0=0, y1=1, fillcolor=w["track"], line_width=0, layer="below")
-        fig.add_shape(type="rect", xref=x, yref="paper", x0=0, x1=1, ysizemode="pixel", yanchor=1, y0=up - height, y1=up,
+        fig.add_shape(type="rect", xref=x, yref="paper", x0=0, x1=1, ysizemode="pixel", yanchor=1, y0=0, y1=height,
                       fillcolor=w["head"], line_width=0, layer="above")
 
         def write(text, at, row, n_rows, color, size=10, **kw):
             fig.add_annotation(text=text, xref=x, yref="paper", x=at, y=1, showarrow=False, font=dict(size=size, color=color),
                                xanchor=("left", "center", "right")[int(at * 2)], xshift=(2, 0, -2)[int(at * 2)], yanchor="middle",
-                               yshift=up - height / 2 + (n_rows / 2 - row - 0.5) * line, **kw)
+                               yshift=height / 2 + (n_rows / 2 - row - 0.5) * line, **kw)
         if i <= len(blocks):
             name = blocks[i - 1]
             if name in upright:
@@ -532,30 +555,6 @@ def legend_text(used, in_slip: bool) -> list[str]:
     w = colors()
     return [f'<span style="color:{w[k]}">■</span> {k}' for k in GROUPS if k in used] + (
         ["● Hookload below<br>    in-slip threshold", "┈ In-slip threshold"] if in_slip else [])
-
-
-def side_hover(fig: go.Figure, df: pd.DataFrame, tracks, width: float = 0.24, time: str = "dt",
-               blocks=("Activity", "SubActivity")) -> None:
-    """For a chart from log_tracks(): one time axis, a hover line across all tracks, a hover label in the right column.
-
-    All tracks move to the same y axis, so the hover line runs across every column. Only one invisible trace in
-    the right column takes part in hover; it holds the time, the categories and the value of each log.
-    Because only one trace takes part in hover, Plotly does not rotate its label, so the label stays straight
-    and does not cover the curves.
-    width: the right part of the chart kept free for the label.
-    """
-    w = colors()
-    n = _one_time_axis(fig, width) + 1
-    scale = 1 - width
-    values, template = _hover_values(df, tracks, time, blocks)
-    fig.layout[f"xaxis{n}"] = dict(domain=[scale + 0.01, 1], anchor="y", range=[0, 1], visible=False, fixedrange=True)
-    fig.add_scatter(x=[0] * len(df), y=df[time], xaxis=f"x{n}", yaxis="y", name=HOVER_NAME,
-                    **UNSEEN, customdata=values, hovertemplate=template,
-                    hoverlabel=dict(align="left", bgcolor=w["panel"], bordercolor=BRAND, font=dict(size=11, color=w["text"])))
-    fig.update_xaxes(anchor="y")
-    fig.update_layout(hovermode="y", hoversubplots="axis", spikedistance=-1, hoverdistance=-1,
-                      yaxis=dict(showspikes=True, spikemode="across", spikesnap="cursor",
-                                 spikethickness=1, spikedash="solid", spikecolor=BRAND))
 
 
 # Realtime logs that can be picked in the track settings: {column name: label}

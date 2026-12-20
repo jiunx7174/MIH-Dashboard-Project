@@ -11,7 +11,7 @@ START, END = "2024-02-15 08:00:00", "2024-02-15 14:00:00"
 
 def test_home_opens(app):
     app.open(well=None)
-    assert [app.at.button(key=k).label for k in ("Home", "Activity Mapping", "Activity Override", "Dashboard")]
+    assert [app.at.button(key=k).label for k in ("Home", "Activity Mapping", "Dashboard")]
 
 
 def test_without_login_shows_page_not_found(app, dome):
@@ -59,5 +59,5 @@ def test_end_before_start_is_refused(app):
 
 
 def test_opening_pages_writes_nothing(app, dome):
-    app.open(START, END).page("Dashboard").page("Activity Mapping").page("Activity Override")
+    app.open(START, END).page("Dashboard").page("Activity Mapping").tab("Override").tab("Override table")
     assert dome.writes == []

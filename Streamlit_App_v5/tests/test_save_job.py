@@ -62,7 +62,7 @@ def open_recalculate(app):
 
 
 def open_override(app):
-    app.open(START, END).page("Activity Override")
+    app.open(START, END).page("Activity Mapping")
     app.draft(*RIG_REPAIR).click_key("ovr_apply")
 
 
@@ -85,13 +85,12 @@ def test_recalculate_asks_first_and_shows_the_real_range(app, dome, monkeypatch)
     assert toasts == ["Recalculate finished. See the result at the bottom of the page."]      # hanya sekali
 
 
-@pytest.mark.parametrize("open_dialog, title, submit", [
-    (open_recalculate, "Recalculate", SUBMIT_RECALCULATE), (open_override, "Apply overrides", "ovr_undo")])
-def test_result_is_shown_at_the_bottom(app, dome, open_dialog, title, submit):
+@pytest.mark.parametrize("open_dialog, title", [(open_recalculate, "Recalculate"), (open_override, "Apply overrides")])
+def test_result_is_shown_at_the_bottom(app, dome, open_dialog, title):
     open_dialog(app)
     app.confirm()
     order = [getattr(e, "key", None) or getattr(e, "value", None) for e in app.at.main if e.type in ("button", "success")]
-    assert order[order.index(submit):] == [submit, f"{title} finished.", "SaveStatusClose"]
+    assert order[-2:] == [f"{title} finished.", "SaveStatusClose"]
 
 
 def test_result_is_shown_without_rows_in_the_range(app, dome):
@@ -160,7 +159,7 @@ def test_override_lists_the_changes_first(app, dome):
 def test_override_with_end_before_start_is_refused(app, dome):
     from PDU_Func.OverrideLogic import Draft
     import pandas as pd
-    app.open(START, END).page("Activity Override")
+    app.open(START, END).page("Activity Mapping").tab("Override")
     app.at.session_state[DRAFTS] = [Draft(1, pd.Timestamp(RIG_REPAIR[1]), pd.Timestamp(RIG_REPAIR[0]), *RIG_REPAIR[2:] * 2, "")]
     app.run()
     assert "End must be after start" in app.draft_table()["Check"].tolist()

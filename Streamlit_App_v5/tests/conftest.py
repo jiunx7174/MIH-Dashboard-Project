@@ -108,14 +108,21 @@ class App:
         for job in list(SaveJob._NEWEST.values()):
             assert job.wait(60), "proses simpan tidak selesai"
 
+    def tab(self, name):
+        """Buka tab di halaman Activity Mapping: di panel kanan atau di bawah."""
+        self.at.session_state["map_panel" if name in ("Rig activity", "Section params", "Override") else "map_table"] = name
+        return self.run()
+
     def draft(self, start, end, activity, sub=None, reason="Matches DDR"):
-        """Pilih window di halaman Activity Override, lalu Add to override table."""
-        self.at.session_state["ovr_window"] = (pd.Timestamp(start), pd.Timestamp(end))
+        """Pilih window di tab Override, lalu Add to override table."""
+        self.tab("Override")
+        self.at.session_state["ovr_windows"] = [(pd.Timestamp(start), pd.Timestamp(end))]
         self.at.session_state["ovr_act"], self.at.session_state["ovr_sub"] = activity, sub or activity
         self.at.session_state["ovr_reason_quick"] = reason
         return self.run().click_key("ovr_add")
 
     def draft_table(self):
+        self.tab("Override table")
         return next(d.value for d in self.at.dataframe if "Check" in d.value.columns)
 
     def apply_overrides(self, check=True):
@@ -143,7 +150,7 @@ class App:
 
 
 SUBMIT_DATE = "FormSubmitter:DateForm-Submit"              # Dashboard
-APPLY_RANGE = "FormSubmitter:DateForm-Apply range"        # Activity Mapping dan Activity Override
+APPLY_RANGE = "FormSubmitter:DateForm-Apply range"        # Activity Mapping
 
 
 @pytest.fixture

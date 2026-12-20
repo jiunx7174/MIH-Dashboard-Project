@@ -157,20 +157,42 @@ def check(d: Draft, need_reason: bool = False) -> str:
     return ""
 
 
-def fill_window(df: pd.DataFrame, start, end) -> pd.DataFrame:
-    """Duration of each Activity / SubActivity inside the window, longest first."""
-    w = df[(df["dt"] >= start) & (df["dt"] < end)]
+def join(windows) -> list[tuple]:
+    """The windows in order of time. Those that touch or overlap become one; hours between them stay out."""
+    result = []
+    for a, b in sorted(windows):
+        if result and a <= result[-1][1]:
+            result[-1] = (result[-1][0], max(result[-1][1], b))
+        else:
+            result.append((a, b))
+    return result
+
+
+def inside(t: pd.Series, windows) -> pd.Series:
+    """Which of these times are in one of the windows."""
+    mask = pd.Series(False, index=t.index)
+    for a, b in windows:
+        mask |= (t >= a) & (t < b)
+    return mask
+
+
+def fill_windows(df: pd.DataFrame, windows) -> pd.DataFrame:
+    """Duration of each Activity / SubActivity inside the windows, longest first."""
+    w = df[inside(df["dt"], windows)]
     if w.empty:
         return pd.DataFrame(columns=["Activity", "SubActivity", "minutes"])
     return (w.groupby(["Activity", "SubActivity"]).size().mul(STEP.total_seconds() / 60)
             .rename("minutes").reset_index().sort_values("minutes", ascending=False))
 
 
-def coverage(summary: pd.DataFrame, start, end) -> pd.Series:
-    """For each summary row: "Full" when it is wholly inside the window, "Partial" when it overlaps, "" otherwise."""
-    partial = (summary["start"] < end) & (summary["end"] > start)
-    full = (summary["start"] >= start) & (summary["end"] <= end)
-    return pd.Series("", index=summary.index).mask(partial, "Partial").mask(full, "Full")
+def coverage(summary: pd.DataFrame, windows) -> pd.Series:
+    """For each summary row: "Full" when it is wholly inside a window of join(), "Partial" when it overlaps, "" otherwise."""
+    result = pd.Series("", index=summary.index, dtype=object)
+    for start, end in windows:
+        result[(summary["start"] < end) & (summary["end"] > start)] = "Partial"
+    for start, end in windows:
+        result[(summary["start"] >= start) & (summary["end"] <= end)] = "Full"
+    return result
 
 
 def tidy(start, end, df: pd.DataFrame) -> tuple[pd.Timestamp, pd.Timestamp]:

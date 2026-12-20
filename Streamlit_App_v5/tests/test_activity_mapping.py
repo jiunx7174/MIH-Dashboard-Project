@@ -1,4 +1,4 @@
-"""Halaman Activity Mapping: data realtime, Section Params, dan Rig Activity."""
+"""Halaman Activity Mapping: data realtime, Section Params, dan Rig Activity. Tab Override: test_activity_override.py."""
 import datetime
 
 import pytest
@@ -18,6 +18,7 @@ def mapping(app):
 
 
 def realtime_table(app):
+    app.tab("Realtime data")
     return next(d.value for d in app.at.dataframe if "bitdepth" in d.value.columns)
 
 
@@ -28,16 +29,14 @@ def test_realtime_data(mapping):
     assert len(mapping.at.get("plotly_chart")) == 1
 
 
-@pytest.mark.parametrize("page, submit", [("Activity Mapping", APPLY_RANGE), ("Activity Override", APPLY_RANGE),
-                                          ("Dashboard", SUBMIT_DATE)])
+@pytest.mark.parametrize("page, submit", [("Activity Mapping", APPLY_RANGE), ("Dashboard", SUBMIT_DATE)])
 def test_end_before_start_is_refused(app, dome, page, submit):
     app.open(END, START).click_key(page).click_key(submit, check=False)
     assert "must be less than" in app.at.error[0].value
 
 
-@pytest.mark.parametrize("page", ["Activity Mapping", "Activity Override"])
-def test_range_is_limited_to_48_hours(app, dome, page):
-    app.open("2024-02-15 00:00:00", "2024-02-17 00:05:00").click_key(page).click_key(APPLY_RANGE, check=False)
+def test_range_is_limited_to_48_hours(app, dome):
+    app.open("2024-02-15 00:00:00", "2024-02-17 00:05:00").click_key("Activity Mapping").click_key(APPLY_RANGE, check=False)
     assert "48 hours" in app.at.error[0].value
 
 
@@ -68,6 +67,13 @@ def test_hover_labels_and_borders_of_the_log(mapping):
     assert "Drilling" in layout["annotations"][-1]["text"]
 
 
+def test_both_panels_have_the_same_height(mapping):
+    """Log dan tab di kanan memakai satu aturan tinggi yang sama, dan grafik log mengikuti tinggi panelnya."""
+    css = "\n".join(m.proto.body for m in mapping.at.get("html")) + "\n".join(m.value for m in mapping.at.markdown)
+    rule = next(line for line in css.splitlines() if ".st-key-panel_chart" in line and "height:" in line)
+    assert ".st-key-panel_tabs" in rule.split("{")[0]
+
+
 def test_dates_of_another_well_count_after_apply_range(app):
     app.open(START, END).page("Activity Mapping")
     app.at.selectbox(key="SYNC_SelWell").select(fake_dome.WELL_OTHER)
@@ -89,7 +95,7 @@ def test_choose_the_tracks(mapping):
     mapping.run()
     titles = chart_titles(mapping)
     assert titles[:4] == ["Activity", "SubActivity", "Stand", "Connection"] and len(titles) == 5
-    mapping.click_key("Activity Override")          # pengaturannya sama di kedua halaman
+    mapping.tab("Override")
     assert chart_titles(mapping)[:4] == ["Activity", "SubActivity", "Stand", "Connection"]
 
 

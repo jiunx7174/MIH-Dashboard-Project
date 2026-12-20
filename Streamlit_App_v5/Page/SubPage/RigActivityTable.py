@@ -32,7 +32,7 @@ def time_input_with_seconds(
 
 reload(IO_Data)
 NOTICE = "RigActivity"
-VIEW_HEIGHT, EDIT_HEIGHT = 436, 260
+VIEW_HEIGHT, EDIT_HEIGHT = "stretch", 190
 
 def save(changes, hint="The table shows what is stored now. Please check it, and try again in a few minutes."):
     """Send changes [(text, function)] one by one, then reload the page and tell which
@@ -81,11 +81,9 @@ def App(WellInfoDict, RigActivity_DF_Display):
         "Short Trip In":33,
         "Short Trip Out":34,
     }
-    with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
-        st.subheader("Rig activity", anchor=False, width="content")
-        is_edit = st.toggle("Edit", key="IsRigActivityEdit")
+    is_edit = st.toggle("Edit rig activity", key="IsRigActivityEdit")
     SaveStatus.showNotice(NOTICE)
-    TableConfig = {"DateTime": st.column_config.DatetimeColumn("Date time", format="DD MMM YY, HH:mm:ss", width=136),
+    TableConfig = {"DateTime": st.column_config.DatetimeColumn("Date time", format="DD MMM YY, HH:mm:ss", width=132),
                    "Detail Rig Activity": st.column_config.TextColumn("Detail", width=215),
                    "Simple Activity": st.column_config.TextColumn("Simple activity")}
 
@@ -139,9 +137,9 @@ def App(WellInfoDict, RigActivity_DF_Display):
                 alt='Rig activity of this well, newest first',
                 column_config={
                     # only the activity is sent; a changed time was shown as saved, but was not
-                    "DateTime": st.column_config.DatetimeColumn("Date time", format="DD MMM YY, HH:mm:ss", width=136, disabled=True,
+                    "DateTime": st.column_config.DatetimeColumn("Date time", format="DD MMM YY, HH:mm:ss", width=132, disabled=True,
                                                                 help="To change the time, remove the row and insert it again."),
-                    "Detail Rig Activity": st.column_config.SelectboxColumn("Detail", width=136, options=list(replacement_dict.keys())),
+                    "Detail Rig Activity": st.column_config.SelectboxColumn("Detail", width=215, options=list(replacement_dict.keys())),
                     "Simple Activity": st.column_config.TextColumn("Simple activity", disabled=True)})
 
             isDisabled = len(st.session_state['RigUpdateActivityWidget']['edited_rows'].keys())==0
