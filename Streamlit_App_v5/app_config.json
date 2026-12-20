@@ -1,0 +1,5 @@
+{
+    "url_pdu_api": "http://pdumitradome.id/dome_api/",
+    "url_pdu_fastapi": "http://localhost:8090/",
+    "url_pdu_fastapi_server": "http://pdumitradome.id:8090/"
+}

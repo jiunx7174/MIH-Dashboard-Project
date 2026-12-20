@@ -1,7 +1,8 @@
 from fastapi import FastAPI, HTTPException, Request,Query
 from pydantic import BaseModel, constr
 from fastapi.responses import JSONResponse
-from typing import List, Dict , Literal
+from starlette.background import BackgroundTask
+from typing import List, Dict , Literal, Optional
 from importlib import reload
 import sys
 import os
@@ -110,13 +111,44 @@ async def _applog_middleware(request, call_next):
 # is answered immediately with HTTP 409 and does nothing; the next 15-minute
 # cycle picks the data up. A lock older than SYNC_LOCK_STALE_S is treated as
 # dead so a hung request can never block a well forever.
+#
+# The Streamlit app (v4) changes the same rows from another container, so a sync
+# also takes the lock file of the well (PDU_Func/WellLock.py). While a user saves,
+# the sync is answered with 409 as well; a save in the app waits for a sync.
 # ---------------------------------------------------------------------------
 import threading
 import functools
+from PDU_Func import WellLock
 
 _SYNC_GUARD = threading.Lock()
-_SYNC_RUNNING = {}            # wid -> {"since": epoch seconds, "endpoint": name}
+_SYNC_RUNNING = {}            # wid -> {"since": epoch seconds, "endpoint": name, "file_lock": WellLock.Lock}
 SYNC_LOCK_STALE_S = 2 * 3600
+_NO_FILE_LOCK = {"force_cache_update"}      # only downloads sensor data, writes nothing to DOME
+
+
+def _take_well_lock(wid, kind, since):
+    """Take the lock file shared with the Streamlit app, or answer 409."""
+    try:
+        lock = WellLock.acquire(wid, "a recalculation by the API" if kind == "recalculate_data" else "the automatic sync")
+    except WellLock.Busy as busy:
+        AppLog.event("sync_rejected", wid=wid, kind=kind, running_endpoint=busy.by, running_for_s=busy.running_for_s)
+        print(f"[sync-lock] wid={wid} rejected: {busy.by} already running for {busy.running_for_s}s")
+        raise HTTPException(status_code=409, detail={
+            "error": "another program is changing this well; try again later",
+            "wid": wid,
+            "running_endpoint": busy.by,
+            "running_for_s": busy.running_for_s,
+        })
+    except OSError as e:
+        # A missing folder must not stop the syncs of every well
+        AppLog.exception("well_lock_unusable", e, wid=wid, kind=kind, folder=WellLock.DIR)
+        return
+    with _SYNC_GUARD:
+        running = _SYNC_RUNNING.get(wid, {})
+        if running.get("since") == since:
+            running["file_lock"] = lock
+            return
+    lock.release()
 
 
 def per_well_lock(func):
@@ -143,9 +175,18 @@ def per_well_lock(func):
                     "running_for_s": elapsed,
                 })
             if running:
+                if running.get("file_lock"):
+                    running["file_lock"].release()
                 print(f"[sync-lock] wid={wid}: previous {running['endpoint']} looks dead "
                       f"({int(now - running['since'])}s), taking over")
             _SYNC_RUNNING[wid] = {"since": now, "endpoint": func.__name__}
+        if func.__name__ not in _NO_FILE_LOCK:
+            try:
+                _take_well_lock(wid, func.__name__, now)
+            except BaseException:
+                with _SYNC_GUARD:
+                    _SYNC_RUNNING.pop(wid, None)
+                raise
         _cid = kwargs.get("cid") if kwargs.get("cid") is not None else getattr(kwargs.get("data"), "cid", None)
         AppLog.bind(wid=wid, cid=int(_cid) if str(_cid).isdigit() else None, kind=func.__name__)
         AppLog.event("sync_start", sync_datetime=getattr(kwargs.get("data"), "sync_datetime", None))
@@ -165,17 +206,21 @@ def per_well_lock(func):
         finally:
             with _SYNC_GUARD:
                 if _SYNC_RUNNING.get(wid, {}).get("since") == now:
-                    _SYNC_RUNNING.pop(wid, None)
+                    file_lock = _SYNC_RUNNING.pop(wid).get("file_lock")
+                    if file_lock:
+                        file_lock.release()
     return wrapper
 
 
 @app.get("/sync-status/")
 def sync_status():
-    """Which wells have a sync running right now, and for how long."""
+    """Which wells have a sync running right now, and for how long. locks: the wells that
+    are locked by a sync or by a save in the Streamlit app."""
     now = time.time()
     with _SYNC_GUARD:
         return {"running": {str(w): {"endpoint": v["endpoint"], "running_for_s": int(now - v["since"])}
-                            for w, v in _SYNC_RUNNING.items()}}
+                            for w, v in _SYNC_RUNNING.items()},
+                "locks": WellLock.held()}
 
 class SectionParamsDataModel(BaseModel):
     # Define the structure of your JSON data here
@@ -321,13 +366,7 @@ def update_realtime_data(data: UpdateDataRequest):
     output_dict = {"Last Data":ActivitySummary_DF.tail(1).astype(str).to_dict()}
     
 
-    return JSONResponse(status_code=200, content=output_dict)
-
-
-
-
-    # Your logic here
-    return WellInfoDict
+    return JSONResponse(status_code=200, content=output_dict, background=BackgroundTask(update_well_status, WellInfoDict))
 
 class RecalculateDataRequest(BaseModel):
     wid: int
@@ -347,6 +386,7 @@ def recalculate_data(data: RecalculateDataRequest):
     MemLogger.checkpoint("recalculate_start", wid=wid, startdatetime=startdatetime, enddatetime=enddatetime)
     DomeUpdateRealtimeData(WellInfoDict, startdatetime, enddatetime) 
     MemLogger.checkpoint("recalculate_done", wid=wid)
+    return JSONResponse(content=None, background=BackgroundTask(update_well_status, WellInfoDict))
 
 @app.post("/force-cache-update/")
 @per_well_lock
@@ -852,6 +892,12 @@ def hello_func():
 
 
 ### Override Activity Table API
+from PDU_Func.TableFile import TableFile
+# One FastAPI serves several versions of the Streamlit app. Reason came with v5: the other
+# versions do not send it, and the rows they made have an empty Reason.
+OVERRIDE_TABLE = TableFile('Data/OverrideActivity_TABLE.parquet', defaults={'Reason': ''})
+SECTION_TABLE = TableFile('Data/SectionParams_TABLE.parquet', columns=[
+    'wid', 'DateTime', 'SectionSize', 'InSlipThreshold', 'InSlipRunCasingThreshold', 'PIC'])
 
 class Insert_OverrideActivityDataModel(BaseModel):
     # Define the structure of your JSON data here
@@ -862,6 +908,7 @@ class Insert_OverrideActivityDataModel(BaseModel):
     LABEL_ACTIVITY : str
     LABEL_SUBACTIVITY : str
     PIC : str
+    Reason : Optional[str] = None
 class Get_OverrideActivityDataModel(BaseModel):
     wid:int
     cid:int
@@ -889,47 +936,67 @@ def convert_datetime_column(df, column_list, datetime_format = "%Y-%m-%dT%H:%M:%
 
 @app.post("/override-activity-table/insert/")
 def override_activity_insert(data: Insert_OverrideActivityDataModel):
-    OverrideActivity_df = pd.read_parquet('Data/OverrideActivity_TABLE.parquet')
-    OverrideActivity_df = convert_datetime_column(OverrideActivity_df, ['StartDateTime', 'EndDateTime'])
     insert_df = pd.DataFrame.from_records([data.model_dump()])
     insert_df = convert_datetime_column(insert_df, ['StartDateTime', 'EndDateTime'])
-
-    OverrideActivity_df = pd.concat([OverrideActivity_df,insert_df], ignore_index=True)
-
-    OverrideActivity_df.to_parquet('Data/OverrideActivity_TABLE.parquet', index=False)
+    OVERRIDE_TABLE.change(insert_df=insert_df)
     return {"message": "Data inserted successfully"}
 
 @app.post("/override-activity-table/delete/")
 def override_activity_delete(data: Delete_OverrideActivityDataModel):
-    # Load the DataFrame
-    DeleteDict = data.model_dump()
-    try:
-        OverrideActivity_df = pd.read_parquet('Data/OverrideActivity_TABLE.parquet')
-        # Filtering condition
-        condition = (OverrideActivity_df['wid'] == DeleteDict['wid']) & \
-                    (OverrideActivity_df['StartDateTime'] == DeleteDict['StartDateTime']) & \
-                    (OverrideActivity_df['EndDateTime'] == DeleteDict['EndDateTime'])
+    OVERRIDE_TABLE.change(delete=[data.model_dump()])
+    return {"message": "Data deleted successfully"}
 
-        # Remove the row(s) by inverting the condition
-        OverrideActivity_df = OverrideActivity_df[~condition]
+class Change_OverrideActivityDataModel(BaseModel):
+    delete: List[Delete_OverrideActivityDataModel] = []
+    insert: List[Insert_OverrideActivityDataModel] = []
 
-        # Save the DataFrame back to parquet
-        OverrideActivity_df.to_parquet('Data/OverrideActivity_TABLE.parquet', index=False)
-        return {"message": "Data deleted successfully"}
-    except:
-        raise HTTPException(status_code=404, detail="data not found")
+@app.post("/override-activity-table/change/")
+def override_activity_change(data: Change_OverrideActivityDataModel):
+    """All changes of one Submit in one step: first the delete, then the insert."""
+    insert_df = None
+    if data.insert:
+        insert_df = convert_datetime_column(pd.DataFrame.from_records([r.model_dump() for r in data.insert]),
+                                            ['StartDateTime', 'EndDateTime'])
+    deleted, added = OVERRIDE_TABLE.change([r.model_dump() for r in data.delete], insert_df)
+    return {"deleted": deleted, "added": added}
 
 
 @app.post("/override-activity-table/get/")
 def override_activity_get(data: Get_OverrideActivityDataModel):
     list_col_str = 'StartDateTime'
     WellInfoDict = data.model_dump()
-    OverrideActivity_df = pd.read_parquet('Data/OverrideActivity_TABLE.parquet')
+    OverrideActivity_df = OVERRIDE_TABLE.read()
     OverrideActivity_df = OverrideActivity_df[OverrideActivity_df['wid'] == WellInfoDict['wid']]
     if OverrideActivity_df.empty:
-        empty_data = {col: [] for col in ['wid', 'StartDateTime', 'EndDateTime', 'LABEL_ACTIVITY', 'LABEL_SUBACTIVITY', 'PIC']}
+        empty_data = {col: [] for col in ['wid', 'StartDateTime', 'EndDateTime', 'LABEL_ACTIVITY', 'LABEL_SUBACTIVITY', 'PIC', 'Reason']}
         return empty_data
     return OverrideActivity_df.to_dict(orient='records')
+
+
+
+### Latest operation of every well, for the Welcome page of the app
+from PDU_Func import WellStatus
+STATUS_TABLE = TableFile('Data/WellStatus_TABLE.parquet', columns=WellStatus.COLUMNS)
+
+def update_well_status(WellInfoDict):
+    """After a sync or recalculation, when its answer is already sent: a problem here never
+    makes a sync fail. Only reads from DOME."""
+    wid = int(WellInfoDict['wid'])
+    try:
+        status = WellStatus.make(wid, AppLog.now().replace(tzinfo=None), WellInfoDict['ActiveDate'])
+        if status:
+            STATUS_TABLE.change(delete=[{"wid": wid}], insert_df=pd.DataFrame([status]))
+    except Exception as e:
+        AppLog.exception("well_status_failed", e, wid=wid)
+
+class Get_WellStatusDataModel(BaseModel):
+    wids: List[int]
+
+@app.post("/well-status/get/")
+def well_status_get(data: Get_WellStatusDataModel):
+    """The stored status of these wells. A well that had no sync yet is not in the answer."""
+    df = STATUS_TABLE.read()
+    return json.loads(df[df['wid'].isin(data.wids)].to_json(orient='records'))
 
 
 
@@ -956,47 +1023,26 @@ class Delete_SectionParamsDataModel(BaseModel):
 
 @app.post("/section-params-table/insert/")
 def section_params_insert(data: Insert_SectionParamsDataModel):
-    try:
-        SectionParams_df = pd.read_parquet('Data/SectionParams_TABLE.parquet')
-    except FileNotFoundError:
-        SectionParams_df = pd.DataFrame(columns=[
-            'wid', 'DateTime', 'SectionSize',
-            'InSlipThreshold', 'InSlipRunCasingThreshold', 'PIC'
-        ])
-    SectionParams_df = convert_datetime_column(SectionParams_df, ['StartDateTime', 'EndDateTime'])
     insert_df = pd.DataFrame.from_records([data.model_dump()])
-    insert_df = convert_datetime_column(insert_df, ['StartDateTime', 'EndDateTime'])
-
-    SectionParams_df = pd.concat([SectionParams_df,insert_df], ignore_index=True)
-    SectionParams_df['InSlipRunCasingThreshold'] = (
-        SectionParams_df['InSlipRunCasingThreshold'].fillna(-999999)
-    )
-    os.makedirs('Data', exist_ok=True)
-    SectionParams_df.to_parquet('Data/SectionParams_TABLE.parquet', index=False)
+    insert_df['InSlipRunCasingThreshold'] = insert_df['InSlipRunCasingThreshold'].fillna(-999999)
+    SECTION_TABLE.change(insert_df=insert_df)
     return {"message": "Data inserted successfully"}
 
 @app.post("/section-params-table/delete/")
 def section_params_delete(data: Delete_SectionParamsDataModel):
-    # Load the DataFrame
-    DeleteDict = data.model_dump()
-    try:
-        SectionParams_df = pd.read_parquet('Data/SectionParams_TABLE.parquet')
-        # Filtering condition
-        condition = (SectionParams_df['wid'] == DeleteDict['wid']) & \
-                    (SectionParams_df['DateTime'] == DeleteDict['DateTime']) & \
-                    (SectionParams_df['SectionSize'] == DeleteDict['SectionSize']) & \
-                    (SectionParams_df['InSlipThreshold'] == DeleteDict['InSlipThreshold']) & \
-                    (SectionParams_df['InSlipRunCasingThreshold'] == DeleteDict['InSlipRunCasingThreshold']) & \
-                    (SectionParams_df['PIC'] == DeleteDict['PIC'])
+    SECTION_TABLE.change(delete=[data.model_dump()])
+    return {"message": "Data deleted successfully"}
 
-        # Remove the row(s) by inverting the condition
-        SectionParams_df = SectionParams_df[~condition]
+class Change_SectionParamsDataModel(BaseModel):
+    delete: List[Delete_SectionParamsDataModel] = []
+    insert: List[Insert_SectionParamsDataModel] = []
 
-        # Save the DataFrame back to parquet
-        SectionParams_df.to_parquet('Data/SectionParams_TABLE.parquet', index=False)
-        return {"message": "Data deleted successfully"}
-    except:
-        raise HTTPException(status_code=404, detail="data not found")
+@app.post("/section-params-table/change/")
+def section_params_change(data: Change_SectionParamsDataModel):
+    """All changes of one Submit in one step: first the delete, then the insert."""
+    insert_df = pd.DataFrame.from_records([r.model_dump() for r in data.insert]) if data.insert else None
+    deleted, added = SECTION_TABLE.change([r.model_dump() for r in data.delete], insert_df)
+    return {"deleted": deleted, "added": added}
 @app.post("/section-params-table/get/")
 def section_params_get(data: Get_SectionParamsDataModel):
     list_col_str = 'DateTime'
@@ -1007,10 +1053,7 @@ def section_params_get(data: Get_SectionParamsDataModel):
                                       'InSlipThreshold',
                                       'InSlipRunCasingThreshold',
                                       'PIC']}
-    try:
-        SectionParams_df = pd.read_parquet('Data/SectionParams_TABLE.parquet')
-    except FileNotFoundError:
-        return empty_data
+    SectionParams_df = SECTION_TABLE.read()
     SectionParams_df = SectionParams_df[SectionParams_df['wid'] == WellInfoDict['wid']]
     if SectionParams_df.empty:
         return empty_data
@@ -1019,10 +1062,7 @@ def section_params_get(data: Get_SectionParamsDataModel):
 def get_unique_section_size(data: Get_SectionParamsDataModel):
     WellInfoDict = data.model_dump()
 
-    try:
-        SectionParams_df = pd.read_parquet('Data/SectionParams_TABLE.parquet')
-    except FileNotFoundError:
-        return {"SectionSize": []}
+    SectionParams_df = SECTION_TABLE.read()
     SectionParams_df = SectionParams_df[SectionParams_df['wid'] == WellInfoDict['wid']]
     
     # Handle empty result

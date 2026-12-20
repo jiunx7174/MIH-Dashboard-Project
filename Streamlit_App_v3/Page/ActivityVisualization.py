@@ -41,10 +41,12 @@ def RecalculateActivitySummary():
     for Final_startdatetime, Final_enddatetime in zip(Final_list_startdatetime, Final_list_enddatetime):
 
         # st.write(st.session_state['RecalculateStrtDateRT'], st.session_state['RecalculateStrtTimeRT'], st.session_state['RecalculateEndDateRT'], st.session_state['RecalculateEndTimeRT'])
-        Override.DomeUpdateRealtimeData(WellInfoDict, 
+        Kept_DF = Override.DomeUpdateRealtimeData(WellInfoDict, 
                 Final_startdatetime.strftime('%Y-%m-%d %H:%M:%S') ,
                 Final_enddatetime.strftime('%Y-%m-%d %H:%M:%S'), runOnStreamlit=True,
                 PIC=UserAuthDict['data']['user_id'])
+        if not Kept_DF.empty:
+            st.warning(Override.keptRowsMessage(Kept_DF))
         st.toast(f"{Final_startdatetime.strftime('%Y-%m-%d %H:%M:%S')} - {Final_enddatetime.strftime('%Y-%m-%d %H:%M:%S')} Complete!")
 
 #     RecalculateStrtDateRT
