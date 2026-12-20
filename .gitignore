@@ -45,28 +45,16 @@ Streamlit_App_v3/Data/wid_*/
 *section report (sample).html
 
 # ---------- local settings and secrets ----------
+Backup
 Streamlit_App_v3/app_config.json
 Streamlit_App_v3/Config/machine_id_v4
+Streamlit_App_v3/app_config.json
+
+Streamlit_App_v3/Logs/
+Streamlit_App_v3/streamlit_logs/
+rtcache_506_509.tgz
+streamlit_logs.tgz
+Streamlit_App_v3/app_config.json
+Streamlit_App_v3/app_config.json
 Streamlit_App_v3/.streamlit/
-Streamlit_App_v3/.claude/
-Claude
-*SSL*/
-*.pem
-*.key
-.env
-.env.*
-!.env.example
-secrets.toml
-
-# ---------- AI tools ----------
-/.agents/
-
-# ---------- editor and operating system ----------
-*workspace*
-.idea/
-.DS_Store
-Thumbs.db
-desktop.ini
-~$*
-*.tmp
-*.bak
+SSL
