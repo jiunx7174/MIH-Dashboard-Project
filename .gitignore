@@ -48,13 +48,6 @@ Streamlit_App_v3/Data/wid_*/
 Backup
 Streamlit_App_v3/app_config.json
 Streamlit_App_v3/Config/machine_id_v4
-<<<<<<< HEAD
-Streamlit_App_v3/Logs/
-Streamlit_App_v3/.streamlit/
-Streamlit_App_v3/.claude/
-Claude
-
-=======
 Streamlit_App_v3/app_config.json
 
 Streamlit_App_v3/Logs/
@@ -64,4 +57,4 @@ streamlit_logs.tgz
 Streamlit_App_v3/app_config.json
 Streamlit_App_v3/app_config.json
 Streamlit_App_v3/.streamlit/
->>>>>>> e6f2b7e45f015ad8fb67a750746ad9e3db82ba81
+SSL
