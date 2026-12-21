@@ -6,6 +6,9 @@ The number is `major.minor.patch`, and it is stored in `VERSION` in `pdu_ui.py`.
 - **minor**: new functions or a changed page.
 - **patch**: fixes only.
 
+## 5.4.2 - December 2026
+- The JavaScript and CSS files of the app are sent compressed: about 3 MB instead of 10 MB on a first visit. The server runs serve.py.
+
 ## 5.4.1 - December 2026
 - The tabs beside the log stay in place when the page scrolls. The log is a little shorter.
 - Rig activity shows all its columns: more room and smaller letters.

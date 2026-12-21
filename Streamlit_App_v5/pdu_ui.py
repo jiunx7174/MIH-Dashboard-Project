@@ -26,7 +26,7 @@ import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
 
-VERSION = "5.4.1"           # raise it with every release and describe the release in CHANGELOG.md
+VERSION = "5.4.2"           # raise it with every release and describe the release in CHANGELOG.md
 ASSETS = Path(__file__).parent / "assets"
 BRAND = "#EF5A2A"
 _DARK = dict(panel="#1B2227", track="#222B31", head="#2E3A42", line="#323E46", grid="#29333A", text="#E9EDEF", muted="#9FACB4", curve="#8CC8DC", phase1="#5C93A7", phase2="#477A8D", phase3="#A9D5E3", slide="#F7B299",
