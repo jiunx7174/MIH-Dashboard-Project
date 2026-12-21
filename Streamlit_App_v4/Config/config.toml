@@ -2,9 +2,12 @@
 headless = true
 port = 8086
 enableCORS = false
+enableStaticServing = true
 sslCertFile = '/streamlit-app/SSL/ssl.pdumitradome.id.pem'
 sslKeyFile = '/streamlit-app/SSL/ssl.pdumitradome.id.key'
 [theme]
-base = 'light'
+# the PDU theme of v5, relative to the folder streamlit is started from (Streamlit_App_v4)
+base = 'Config/pdu_theme.toml'
 [client]
 showErrorDetails=false
+toolbarMode = 'viewer'

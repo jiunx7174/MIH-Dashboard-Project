@@ -1,6 +1,6 @@
 # RTDC v4 - Streamlit. Commands: Docker_Note_v4.txt
 # Build with the folder Streamlit_App_v4 as context:
-#   docker build -f Dockerfile-v4 -t streamlit-server-v4:4.1 Streamlit_App_v4
+#   docker build -f Dockerfile-v4 -t streamlit-server-v4:4.2 Streamlit_App_v4
 #
 # bullseye: newer images (bookworm, trixie) can fail with "can't start new thread" on an old Docker.
 FROM python:3.13-slim-bullseye

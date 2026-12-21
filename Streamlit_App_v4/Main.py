@@ -12,24 +12,21 @@ from PDU_Func import AppLog
 # (see Tools/LOGGING.md). setup() runs once per process; every script run below
 # gets its own run_id, which is also the error code shown to the user.
 AppLog.setup("streamlit")
-from PDU_Func import Authentification, IO_Data
+from PDU_Func import Authentification, IO_Data, Look
 from Page import ActivityMapping,  ActivityVisualization, Override
 from Page import Welcome, PageNotFound
 from importlib import reload
 import streamlit_ext as ste
-def showUserInfo(UserAuthDict, container):
-    container.markdown("# RTDC App :gray-badge[v4.1]")
+def showUserInfo(UserAuthDict, container, account_container):
+    container.html(Look.app_name("RTDC", "v4.2"))
 
-    user_info = f"""
-    {UserAuthDict["user_name"]} ({UserAuthDict["user_id"]})\n
-    {UserAuthDict["user_email"]}\n
-    {UserAuthDict["user_company_name"]}\n
-    """
+    user_info = [f'{UserAuthDict["user_name"]} ({UserAuthDict["user_id"]})',
+                 UserAuthDict["user_email"],
+                 UserAuthDict["user_company_name"]]
     if 'streamlit_version' in UserAuthDict:
-        user_info += f"{UserAuthDict['streamlit_version']}\n"
+        user_info.append(UserAuthDict['streamlit_version'])
 
-
-    container.markdown(user_info)
+    account_container.html(Look.account(user_info))
 def init_session():
     if 'AppName' not in st.session_state:
         st.session_state['AppName'] = 'Home'
@@ -81,10 +78,7 @@ def _session_hash():
 
 _RUN_T0 = time.time()
 AppLog.reset_context(run_id=AppLog.new_id(), session=_session_hash(), page=st.session_state['AppName'])
-st.set_page_config(
-    page_title="RTDC App v4.1",
-    # initial_sidebar_state=st.session_state.sidebar_state, 
-    page_icon=None, layout="wide",)
+Look.setup_page("RTDC App v4.2")      # page title, PDU logo, colors and font of v5
 
 query_params = st.query_params
 UserAuthDict = IO_Data.call_or_stop("Verifying the login with DOME", Authentification.getUserID, query_params)
@@ -101,11 +95,12 @@ if UserAuthDict['verification'] != 'verified':
     PageNotFound.App()
 
 UserInfoContainer = st.sidebar.container()
-MenuNavigationContainer = st.sidebar.container(border=False)
+MenuNavigationContainer = st.sidebar.container(border=False, key='pdu_menu')
 SelCompWellContainer = st.sidebar.container()
+AccountContainer = st.sidebar.container()
 
 
-showUserInfo(UserAuthDict['data'], UserInfoContainer)
+showUserInfo(UserAuthDict['data'], UserInfoContainer, AccountContainer)
 
 # with SidebarContainer:
 AvailComp_DF = IO_Data.call_or_stop("Loading the company list from DOME", IO_Data.getAvailableCompanyDF, UserAuthDict)
