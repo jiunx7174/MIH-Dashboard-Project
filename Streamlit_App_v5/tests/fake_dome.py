@@ -67,6 +67,7 @@ class FakeDome:
         self.active = ("2024-01-01", "2024-03-31")      # tanggal aktif kedua well
         self.well_status = None      # None: FastAPI versi lama, tanpa /well-status/
         self.no_summary_table = set()                   # wid tanpa tabel Activity Summary di DOME
+        self.rig_put_keeps_time = False      # True: DOME tidak mengganti jam saat update
         self.writes = []             # [(nama, isi)] sesuai urutan dikirim
         self.down = set()            # nama endpoint yang dibuat gagal (500)
         self.sensor_missing = []     # [(awal, akhir)] jam tanpa data sensor
@@ -167,8 +168,10 @@ class FakeDome:
         if method == "PUT":
             self._write("rig_update", {**body, "id": row_id})
             for r in self.rig[WID]:
-                if r["id"] == row_id:      # aplikasi hanya mengirim kode aktivitas, tidak jamnya
+                if r["id"] == row_id:      # seperti catatan endpoint DOME: DateTime mengganti jamnya
                     r.update(actcode=str(body["ActCode"]), activity=RIG_ACTIVITY_NAMES[int(body["ActCode"])])
+                    if "DateTime" in body and not self.rig_put_keeps_time:
+                        r["dt"] = body["DateTime"]
             return Response({"status": 200})
         raise UnexpectedRequest(f"{method} {path}")
 

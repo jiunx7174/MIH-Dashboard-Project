@@ -225,6 +225,18 @@ def rig_mode(app, mode):
     return app.run()
 
 
+# Baris ke-92 dari yang terbaru: id 113, 2024-02-15 08:50:06 Drilling. Baris sesudahnya 12:25:16.
+ROW = 92
+
+
+def rig_row(dome, row_id="113"):
+    return next(r for r in dome.rig[WID] if r["id"] == row_id)
+
+
+def recalculated_hours(dome):
+    return sorted({w["time_start"][:13] for w in dome.written("summary_create")})
+
+
 def test_rig_activity_insert(mapping, dome):
     rig_mode(mapping, "Insert")
     assert mapping.at.button(key="RigEditSubmit").disabled
@@ -232,7 +244,18 @@ def test_rig_activity_insert(mapping, dome):
     mapping.at.text_input(key="RigEditTime").set_value("10:15:30")
     mapping.at.selectbox(key="RigInsertActivityWidget").select("Rig Repair")
     mapping.run().click_key("RigEditSubmit")
-    assert dome.writes == [("rig_insert", {"wid": WID, "DateTime": "2024-02-15 10:15:30", "ActCode": 11})]
+    assert any("Insert 2024-02-15 10:15:30 Rig Repair" in m.value for m in mapping.at.markdown)
+    mapping.confirm()
+    assert dome.written("rig_insert") == [{"wid": WID, "DateTime": "2024-02-15 10:15:30", "ActCode": 11}]
+    # dari jam baris baru sampai baris berikutnya (12:25:16)
+    hours = recalculated_hours(dome)
+    assert hours and hours[0] <= "2024-02-15 10" and hours[-1] >= "2024-02-15 12"
+
+
+def test_rig_activity_insert_at_the_time_of_another_row_is_refused(mapping, dome):
+    fill_insert(mapping, time="08:50:06").click_key("RigEditSubmit", check=False)
+    assert any("already exists" in e.value for e in mapping.at.error)
+    assert dome.writes == []
 
 
 @pytest.mark.parametrize("answer", [
@@ -240,11 +263,11 @@ def test_rig_activity_insert(mapping, dome):
 def test_rig_activity_not_saved_is_not_shown_as_saved(mapping, dome, toasts, answer):
     """Dulu selalu muncul "is inserted", juga kalau DOME menolak."""
     fail(dome, "drilling-activity", "POST", answer)
-    fill_insert(mapping).click_key("RigEditSubmit", check=False)
+    fill_insert(mapping).click_key("RigEditSubmit").confirm(check=False)
     assert not mapping.at.exception
-    error = mapping.at.error[0].value
-    assert "not saved" in error and "Insert 2024-02-15 10:15:30: Rig Repair" in error and "Error code" in error
-    assert toasts == []
+    assert any("Error code" in e.value for e in mapping.at.error)
+    assert dome.written("summary_create") == []
+    assert all("failed" in t for t in toasts)      # tidak ada "saved"
 
 
 def test_rig_activity_wrong_time_cannot_be_sent(mapping, dome):
@@ -253,13 +276,14 @@ def test_rig_activity_wrong_time_cannot_be_sent(mapping, dome):
     assert mapping.at.button(key="RigEditSubmit").disabled
 
 
-def test_rig_activity_tells_which_rows_are_saved(mapping, dome, toasts):
+def test_rig_activity_update_failing_halfway_recalculates_nothing(mapping, dome):
     rig_mode(mapping, "Update")
     fail(dome, "drilling-activity", "PUT", after=1)
-    mapping.edit("RigUpdateActivityWidget", edited={i: {"Detail Rig Activity": "Flow Check"} for i in range(3)})
-    mapping.run().click("Update", check=False)
+    mapping.edit("RigUpdateActivityWidget", edited={i: {"Detail Rig Activity": "Flow Check"} for i in (90, 91, 92)})
+    mapping.run().click("Update").confirm(check=False)
     assert len(dome.written("rig_update")) == 1
-    assert toasts[0].count("Update ") == 1 and mapping.at.error[0].value.count("- Update ") == 2
+    assert dome.written("summary_delete") == dome.written("summary_create") == []
+    assert any("not saved" in e.value.lower() or "500" in e.value for e in mapping.at.error)
 
 
 def test_rig_activity_unreachable_is_not_an_empty_table(app, dome):
@@ -278,13 +302,47 @@ def test_recalculate_stops_without_rig_activity(app, dome):
     assert dome.writes == []
 
 
-def test_rig_activity_update(mapping, dome, toasts):
+def test_rig_activity_update(mapping, dome):
+    """Hanya aktivitasnya: jam baris itu sampai baris berikutnya dihitung ulang."""
     rig_mode(mapping, "Update")
-    newest = max(dome.rig[WID], key=lambda r: r["dt"])["id"]
-    mapping.edit("RigUpdateActivityWidget", edited={0: {"Detail Rig Activity": "Flow Check"}})
+    mapping.edit("RigUpdateActivityWidget", edited={ROW: {"Detail Rig Activity": "Flow Check"}})
     mapping.run().click("Update")
-    assert dome.writes == [("rig_update", {"wid": WID, "ActCode": 30, "id": newest})]
-    assert len(toasts) == 1 and "Flow Check" in toasts[0]
+    assert any("Update 2024-02-15 08:50:06 Drilling -> Flow Check" in m.value for m in mapping.at.markdown)
+    mapping.confirm()
+    assert dome.written("rig_update") == [{"wid": WID, "ActCode": 30, "DateTime": "2024-02-15 08:50:06", "id": "113"}]
+    assert rig_row(dome)["activity"] == "Flow Check"
+    hours = recalculated_hours(dome)
+    assert hours and hours[0] <= "2024-02-15 08" and hours[-1] >= "2024-02-15 12"
+
+
+def test_rig_activity_update_time(mapping, dome):
+    """Jamnya bisa diganti dan ikut dikirim ke DOME; jam lama sampai baris berikutnya dihitung ulang."""
+    rig_mode(mapping, "Update")
+    mapping.edit("RigUpdateActivityWidget", edited={ROW: {"DateTime": "2024-02-15T09:30:00"}})
+    mapping.run().click("Update").confirm()
+    assert dome.written("rig_update") == [{"wid": WID, "ActCode": 2, "DateTime": "2024-02-15 09:30:00", "id": "113"}]
+    assert rig_row(dome)["dt"] == "2024-02-15 09:30:00"
+    hours = recalculated_hours(dome)
+    assert hours and hours[0] <= "2024-02-15 08" and hours[-1] >= "2024-02-15 12"
+
+
+def test_rig_activity_update_time_not_stored_by_dome(mapping, dome):
+    """DOME mengabaikan jam baru: user diberi tahu dan Activity Summary tidak dihitung ulang."""
+    dome.rig_put_keeps_time = True
+    rig_mode(mapping, "Update")
+    mapping.edit("RigUpdateActivityWidget", edited={ROW: {"DateTime": "2024-02-15T09:30:00"}})
+    mapping.run().click("Update").confirm(check=False)
+    assert len(dome.written("rig_update")) == 1
+    assert dome.written("summary_create") == []
+    assert any("did not store" in e.value for e in mapping.at.error)
+
+
+def test_rig_activity_update_time_of_another_row_is_refused(mapping, dome):
+    rig_mode(mapping, "Update")
+    mapping.edit("RigUpdateActivityWidget", edited={ROW: {"DateTime": "2024-02-15T12:25:16"}})
+    mapping.run().click("Update", check=False)
+    assert any("Another row already has the time 2024-02-15 12:25:16" in e.value for e in mapping.at.error)
+    assert dome.writes == []
 
 
 def test_rig_activity_remove(mapping, dome):
@@ -293,8 +351,18 @@ def test_rig_activity_remove(mapping, dome):
     rig_mode(mapping, "Remove")
     button = next(b for b in mapping.at.button if b.label == "Remove Selected Rows")
     assert button.disabled
+    import pandas as pd
     from PDU_Func import IO_Data
+    from Page.SubPage import RigActivityTable
+    info = IO_Data.getWellInfoDict(mapping.at.session_state["UserAuthDict"], fake_dome.COMPANY, fake_dome.WELL)
+    table = (pd.DataFrame(dome.rig[WID]).rename(columns={"dt": "DateTime", "activity": "Detail Rig Activity"})
+             .set_index("id"))
+    plan = RigActivityTable.planRemove(info, table, ["113"])
+    assert plan["changes"] == ["Remove 2024-02-15 08:50:06 Drilling"]
+    assert plan["ranges"] == [("2024-02-15 08:50:06", "2024-02-15 12:25:16")]
     n = len(dome.rig[WID])
-    IO_Data.deleteRigActivity({"wid": WID}, row_id="26")
-    assert dome.writes == [("rig_delete", {"wid": WID, "id": "26"})]
+    RigActivityTable.saveRigChanges(info, plan, RigActivityTable.recalculateRanges(plan)[1], "UJI")
+    assert dome.written("rig_delete") == [{"wid": WID, "id": "113"}]
     assert len(dome.rig[WID]) == n - 1
+    hours = recalculated_hours(dome)
+    assert hours and hours[0] <= "2024-02-15 08" and hours[-1] >= "2024-02-15 12"

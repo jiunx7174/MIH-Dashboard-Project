@@ -6,6 +6,9 @@ The number is `major.minor.patch`, and it is stored in `VERSION` in `pdu_ui.py`.
 - **minor**: new functions or a changed page.
 - **patch**: fixes only.
 
+## 5.4.3 - December 2026
+- Rig activity: the time can be changed with Update and is sent to DOME. Insert, Remove and Update are checked in DOME and recalculate the Activity Summary of the hours whose activity changed.
+
 ## 5.4.2 - December 2026
 - The JavaScript and CSS files of the app are sent compressed: about 3 MB instead of 10 MB on a first visit. The server runs serve.py.
 

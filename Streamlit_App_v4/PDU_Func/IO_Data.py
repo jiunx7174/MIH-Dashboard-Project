@@ -425,8 +425,12 @@ def _sendRigActivity(method, path, body):
 def insertRigActivity(WellInfoDict, DateTime_str, ActCode_int):
     _sendRigActivity("POST", "", {"wid": WellInfoDict['wid'], "DateTime": DateTime_str, "ActCode": int(ActCode_int)})
 
-def updateRigActivity(WellInfoDict, ActCode_int, row_id):
-    _sendRigActivity("PUT", f"/{row_id}", {"wid": WellInfoDict['wid'], "ActCode": ActCode_int})
+def updateRigActivity(WellInfoDict, ActCode_int, row_id, DateTime_str=None):
+    """DateTime_str: the new time of the row. DOME keeps the old time when it is left out."""
+    body = {"wid": WellInfoDict['wid'], "ActCode": int(ActCode_int)}
+    if DateTime_str:
+        body["DateTime"] = DateTime_str
+    _sendRigActivity("PUT", f"/{row_id}", body)
 
 def deleteRigActivity(WellInfoDict, row_id):
     _sendRigActivity("DELETE", f"/{row_id}", {"wid": WellInfoDict['wid']})
